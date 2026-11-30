@@ -108,8 +108,8 @@ export function ReviewModal({ review, currentMonth, defaultBranch, onClose, onSa
         </Field>
       </div>
       <div className="rvw-auto" aria-live="polite">
-        <div><span className="k">이용객 세그먼트 · 자동</span><b>{seg}</b></div>
-        <div><span className="k">Severity · 자동</span><b>{sev}</b></div>
+        <div><span className="k">이용객 세그먼트</span><b>{seg}</b></div>
+        <div><span className="k">Severity</span><b>{sev}</b></div>
       </div>
       <Field label="리뷰 내용">
         <textarea className="rvw-input" rows={5} value={form.content} onChange={e => set('content', e.target.value)} />

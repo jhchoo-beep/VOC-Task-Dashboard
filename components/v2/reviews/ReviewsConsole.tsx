@@ -184,7 +184,7 @@ export default function ReviewsConsole({ data, initialBranch, initialTab, initia
             <span className="s">리뷰 탭 <span className="num">{branchRevN}</span>건</span>
           </div>
           <div className="v2-kpi">
-            <span className="k">평균 평점 · 원본 척도</span>
+            <span className="k">평균 평점</span>
             <span className="v num">{f2(kRaw.avg)}</span>
             <span className="s">점수 있는 리뷰 <span className="num">{kRaw.scored}</span>건</span>
           </div>

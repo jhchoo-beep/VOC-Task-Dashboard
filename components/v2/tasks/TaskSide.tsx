@@ -48,14 +48,6 @@ export default function TaskSide({ task, embed, updating, onStatus, onEdit, onDe
       </div>
 
       <div>
-        <div className="sec-k">기준</div>
-        <div className="std">
-          <div className="t">3개월 재발 0건이면 완료</div>
-          <div className="s">재발 1건이면 다시 열림</div>
-        </div>
-      </div>
-
-      <div>
         <div className="sec-k">과제 정보</div>
         <dl className="tk-kv">
           <dt>담당</dt><dd>{task.assignee || <span className="dim">미정</span>}</dd>

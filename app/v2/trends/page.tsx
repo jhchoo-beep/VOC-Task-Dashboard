@@ -64,7 +64,7 @@ export default async function TrendsPage({ searchParams }: { searchParams: SP })
       </div>
 
       <section className="sec">
-        <div className="sec-h"><h2>지점별 월 불편 지수</h2><span>리뷰 100건당 불편 건수 · 리뷰 10건 미만 달은 흐리게</span></div>
+        <div className="sec-h"><h2>지점별 월 불편 지수</h2></div>
         <div className="sm-grid">
           {BRANCHES.map(x => {
             const s = monthlySeries(base.revs, x, months)
@@ -79,7 +79,7 @@ export default async function TrendsPage({ searchParams }: { searchParams: SP })
       </section>
 
       <section className="sec">
-        <div className="sec-h"><h2>신규 리뷰 평균과 저점 칭찬 지수</h2><span>결과 지표와 보조 지표</span></div>
+        <div className="sec-h"><h2>신규 리뷰 평균과 저점 칭찬 지수</h2></div>
         <div className="tbl-wrap">
           <table className="tbl">
             <thead><tr><th>지점</th><th className="l">지표</th>{months.map(m => <th key={m}>{mLabel(m)}</th>)}</tr></thead>
@@ -104,7 +104,7 @@ export default async function TrendsPage({ searchParams }: { searchParams: SP })
       </section>
 
       <section className="sec">
-        <div className="sec-h"><h2>카테고리별 불편 건수</h2><span>{scope === ALL ? '전 지점' : scope} · 진할수록 많음</span></div>
+        <div className="sec-h"><h2>카테고리별 불편 건수</h2><span>{scope === ALL ? '전 지점' : scope}</span></div>
         <div className="tbl-wrap">
           <table className="tbl">
             <thead><tr><th>카테고리</th>{months.map(m => <th key={m}>{mLabel(m)}</th>)}<th>합계</th></tr></thead>
@@ -126,7 +126,7 @@ export default async function TrendsPage({ searchParams }: { searchParams: SP })
       </section>
 
       <section className="sec">
-        <div className="sec-h"><h2>고칠 수 있는 주체</h2><span>{scope === ALL ? '전 지점' : scope} · 전체 기간 불편 건수</span></div>
+        <div className="sec-h"><h2>고칠 수 있는 주체</h2><span>{scope === ALL ? '전 지점' : scope} · 전체 기간</span></div>
         <div className="tbl-wrap">
           <table className="tbl">
             <thead><tr><th>주체</th><th>건수</th><th>비중</th>{scope === ALL && BRANCHES.map(x => <th key={x}>{x}</th>)}</tr></thead>

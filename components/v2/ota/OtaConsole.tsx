@@ -124,7 +124,7 @@ export default function OtaConsole({ data, urls, initialScope, initialCh, readOn
               <>
                 {scope === ALL && (
                   <button type="button" className={`li ota-li grp${sel.kind === 'compare' ? ' on' : ''}`} onClick={() => pick({ kind: 'compare' })}>
-                    <span className="ota-li-n"><span className="ota-li-t">전 지점 비교</span><span className="ota-li-m">지점별 통합 추이</span></span>
+                    <span className="ota-li-n"><span className="ota-li-t">전 지점 비교</span></span>
                   </button>
                 )}
                 {listBranches.map(b => {
@@ -213,7 +213,7 @@ function Kpis({ scope, branches, sums, onBranch }: { scope: string; branches: st
   return (
     <div className="v2-kpis">
       <div className="v2-kpi">
-        <span className="k">{scope} 통합 점수 · 10점 환산</span>
+        <span className="k">{scope} 통합 점수</span>
         <span className={`v num ${scoreTone(s.integ.cur, TARGET_INTEGRATED)}`}>{fmtScore(s.integ.cur, 2)}</span>
         <span className="s">전 주 <Delta d={s.integ.delta} digits={2} inline /> · 목표 <span className="num">{TARGET_INTEGRATED.toFixed(1)}</span></span>
       </div>
@@ -285,7 +285,7 @@ function CompareView({ data, branches, mode, lastDate }: { data: OtaProps; branc
   return (
     <>
       <div className="detail-meta">
-        <span>전 지점 · {ota === INTEGRATED ? '통합 · 10점 환산' : `${ota} · 채널 점수`}</span>
+        <span>전 지점 · {ota === INTEGRATED ? '통합' : ota}</span>
         {lastDate && <span className="r pill">기준 <span className="num">{lastDate}</span></span>}
       </div>
       <h2 className="h2">지점별 점수 추이</h2>
@@ -322,7 +322,7 @@ function IntegratedView({ data, branches, sum, mode }: { data: OtaProps; branche
   return (
     <>
       <div className="detail-meta">
-        <span>{sum.branch} · 채널 <span className="num">{sum.channels.length}</span>개 · 10점 환산 · 리뷰 수 가중</span>
+        <span>{sum.branch} · 채널 <span className="num">{sum.channels.length}</span>개</span>
         {met != null && <span className={`r pill ${met ? 'ok' : 'warn'}`}>{met ? '목표 달성' : '목표 미달'}</span>}
       </div>
       <h2 className="h2">{sum.branch} 통합 점수</h2>
@@ -352,7 +352,7 @@ function ChannelView({ data, branches, c, mode, sub, onSub, readOnly, onInput }:
   return (
     <>
       <div className="detail-meta">
-        <span>{c.branch} · <span className="num">/{c.scale}</span>점 만점 · {monthlyOnly ? '리뷰 날짜 월 단위' : '리뷰 날짜 주 단위'}</span>
+        <span>{c.branch} · <span className="num">/{c.scale}</span>점 만점{monthlyOnly ? ' · 월 단위' : ''}</span>
         {c.met != null && <span className={`r pill ${c.met ? 'ok' : 'warn'}`}>{c.met ? '목표 달성' : '목표 미달'}</span>}
       </div>
       <h2 className="h2">{c.ota}</h2>
@@ -374,7 +374,7 @@ function ChannelView({ data, branches, c, mode, sub, onSub, readOnly, onInput }:
         {sub === 'trend' && (
           <>
             <TrendBlock data={data} branches={branches} visible={[c.branch]} ota={c.ota} mode={mode} />
-            <div className="sec-k" style={{ marginTop: 22 }}>신규 리뷰 수 · 누적 리뷰 증가분</div>
+            <div className="sec-k" style={{ marginTop: 22 }}>신규 리뷰 수</div>
             <NewReviewBars hist={hist} dates={data.dates} mode={mode} color={colorOf(c.branch)} />
           </>
         )}
@@ -405,8 +405,6 @@ function Side({ sel, c, sum, lastDate, prevDate, count, scope, url, readOnly, in
         ) : (
           <div className="std">
             <div className="t">목표 <span className="num">{TARGET_INTEGRATED.toFixed(1)}</span> 이상</div>
-            <div className="s">5점 만점 채널 <span className="num">4.5</span> 이상</div>
-            <div className="s">통합 = <span className="num">10</span>점 환산 · 리뷰 수 가중 평균</div>
             {sum && sum.integ.cur != null && <div className="s">{sum.branch} 지금 <span className="num">{fmtScore(sum.integ.cur, 2)}</span></div>}
           </div>
         )}

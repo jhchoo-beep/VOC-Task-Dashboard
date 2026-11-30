@@ -58,7 +58,7 @@ export default async function V2Home({ searchParams }: { searchParams: Promise<{
         })}
 
         <Link href={`/v2/report?month=${month}`} className="card">
-          <span className="card-k"><span>전 지점 · 결과</span>
+          <span className="card-k"><span>전 지점</span>
             {allCell.avg != null && <span className={`flag ${scoreTone(allCell.avg) === 'ok' ? 'ok' : 'over'}`}>{allCell.avg >= TARGET_SCORE ? '9.0 이상' : '9.0 미만'}</span>}
           </span>
           <span className="card-kpi">{mLabel(month)} 신규 리뷰 평균</span>
@@ -68,11 +68,11 @@ export default async function V2Home({ searchParams }: { searchParams: Promise<{
         </Link>
 
         <Link href={`/v2/discomfort?tab=low&month=${month}`} className="card">
-          <span className="card-k"><span>전 지점 · 보조 지표</span></span>
+          <span className="card-k"><span>전 지점</span></span>
           <span className="card-kpi">{mLabel(month)} 저점 칭찬 지수</span>
-          <span className="card-val"><b className="num">{f1(allCell.lowIdx)}</b><span>낮을수록 좋음</span></span>
+          <span className="card-val"><b className="num">{f1(allCell.lowIdx)}</b></span>
           <Bars values={allSeries.map(s => s.lowIdx)} labels={allSeries.map(s => String(+s.month.slice(5, 7)))} overAt={999} />
-          <span className="card-sub"><span>9점 미만인데 칭찬만 <b className="num">{allCell.low}</b>건</span></span>
+          <span className="card-sub"><span>저점 칭찬 <b className="num">{allCell.low}</b>건</span></span>
         </Link>
 
         <div className="card">
@@ -100,7 +100,6 @@ export default async function V2Home({ searchParams }: { searchParams: Promise<{
             <span className="tile-row"><span>보류</span><b className="num">{tcount('보류')}</b></span>
             <span className="tile-row"><span>완료</span><b className="num">{tcount('완료')}</b></span>
           </span>
-          <span className="tile-foot">3개월 재발 0건이면 완료</span>
         </Link>
       </div>
     </main>

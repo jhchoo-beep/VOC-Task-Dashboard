@@ -117,9 +117,9 @@ export default function DiscomfortConsole(p: Props) {
           <span className="s">불편 있는 리뷰 <span className="num">{cell.negReviews}</span>건</span>
         </div>
         <div className="v2-kpi">
-          <span className="k">저점 칭찬 지수 · 보조</span>
+          <span className="k">저점 칭찬 지수</span>
           <span className="v num">{f1(cell.lowIdx)}</span>
-          <span className="s">9점 미만인데 칭찬만 <span className="num">{cell.low}</span>건</span>
+          <span className="s">저점 칭찬 <span className="num">{cell.low}</span>건</span>
         </div>
       </div>
 
@@ -186,7 +186,6 @@ export default function DiscomfortConsole(p: Props) {
                 </div>
               </div>
               <div className="ai">
-                <div className="k">LLM이 원문에서 찾은 것 · 등록 판단은 FO</div>
                 <div className="t">{selRank.galaxy} · 고칠 수 있는 주체 {selRank.owner || '미정'}</div>
                 <div className="s">{scopeName} {period} 리뷰 <span className="num">{selRank.reviews}</span>건에서 <span className="num">{selRank.count}</span>건</div>
               </div>

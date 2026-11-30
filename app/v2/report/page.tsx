@@ -78,7 +78,7 @@ export default async function ReportPage({ searchParams }: { searchParams: SP })
       </div>
 
       <section className="sec">
-        <div className="sec-h"><h2>지점별 불편 지수</h2><span>목표 {TARGET_INDEX} 미만 · 고성은 분기</span></div>
+        <div className="sec-h"><h2>지점별 불편 지수</h2><span>목표 {TARGET_INDEX} 미만</span></div>
         <div className="tbl-wrap">
           <table className="tbl">
             <thead><tr>
@@ -105,7 +105,7 @@ export default async function ReportPage({ searchParams }: { searchParams: SP })
       </section>
 
       <section className="sec">
-        <div className="sec-h"><h2>불편 지수를 가장 올린 불편</h2><span>지점별 상위 5 · 수행과제 등록은 FO 판단</span></div>
+        <div className="sec-h"><h2>불편 지수를 가장 올린 불편</h2><span>지점별 상위 5</span></div>
         <div className="sm-grid">
           {BRANCHES.map(b => {
             const pm = periodMonths(b, month)
@@ -133,7 +133,7 @@ export default async function ReportPage({ searchParams }: { searchParams: SP })
       </section>
 
       <section className="sec">
-        <div className="sec-h"><h2>반복 불편</h2><span>{mLabel(window3[0])}~{mLabel(window3[window3.length - 1])} · 같은 지점에서 서로 다른 리뷰 3건 이상</span></div>
+        <div className="sec-h"><h2>반복 불편</h2><span>{mLabel(window3[0])}~{mLabel(window3[window3.length - 1])}</span></div>
         <div className="tbl-wrap">
           <table className="tbl">
             <thead><tr>
@@ -223,7 +223,7 @@ function WeekView({ base, weekParam, viewSegs }: { base: Awaited<ReturnType<type
       </div>
 
       <section className="sec">
-        <div className="sec-h"><h2>주별 불편 지수</h2><span>화~월 · 목표 {TARGET_INDEX} 미만 · 리뷰 {FEW}건 미만은 흐리게</span></div>
+        <div className="sec-h"><h2>주별 불편 지수</h2><span>목표 {TARGET_INDEX} 미만</span></div>
         <div className="tbl-wrap">
           <table className="tbl">
             <thead><tr><th>지점</th>{shown.map(w => <th key={w}>{label(w)}</th>)}</tr></thead>

@@ -109,7 +109,7 @@ export default function OtaInputModal({ branch, ota, propertyId, scoreMax, mode,
           <div className="ota-empty" style={{ margin: '0 0 14px' }}><b>입력할 수 있는 주 없음 · 이 채널 점수 스냅샷이 2회 미만</b></div>
         ) : monthlyInput ? (
           <label className="ota-f">
-            <span>기준 월 · 그 달 1일로 저장</span>
+            <span>기준 월</span>
             <input className="ota-in" type="month" value={date.substring(0, 7)} onChange={e => setDate(e.target.value ? `${e.target.value}-01` : '')} />
           </label>
         ) : (

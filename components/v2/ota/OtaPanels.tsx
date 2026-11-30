@@ -58,7 +58,7 @@ export function RatePanel({ raw, mode, readOnly, onInput }: { raw: ReviewRateWee
           <thead><tr><th>{mode === 'monthly' ? '월' : '주'}</th><th>신규 리뷰</th><th>체크아웃</th><th>작성률</th></tr></thead>
           <tbody>
             {[...rows].reverse().map(r => (
-              <tr key={r.week}><td className="num">{r.week}</td><td className="num">{r.reviewCount}</td><td className="num" title={r.checkoutSource === 'wings' ? 'Wings 자동 집계' : r.checkoutSource === 'manual' ? '손 입력' : undefined}>{r.checkoutCount}</td><td className="num"><b>{r.ratePct}%</b></td></tr>
+              <tr key={r.week}><td className="num">{r.week}</td><td className="num">{r.reviewCount}</td><td className="num">{r.checkoutCount}</td><td className="num"><b>{r.ratePct}%</b></td></tr>
             ))}
           </tbody>
         </table>
@@ -186,7 +186,7 @@ export function ComplaintPanel({ raw, memo, mode, monthlyOnly }: { raw: Complain
       <div className="stats" style={{ marginBottom: 18 }}>
         <div className="stat"><div className="k">최근 객실 불만</div><div className="v num">{latest.room}</div><div className="s">누적 <span className="num">{totRoom}</span>건</div></div>
         <div className="stat"><div className="k">최근 욕실 불만</div><div className="v num">{latest.bathroom}</div><div className="s">누적 <span className="num">{totBath}</span>건</div></div>
-        <div className="stat"><div className="k">평균</div><div className="v num">{((totRoom + totBath) / raw.length).toFixed(1)}</div><div className="s">건 · 객실+욕실</div></div>
+        <div className="stat"><div className="k">평균</div><div className="v num">{((totRoom + totBath) / raw.length).toFixed(1)}</div><div className="s">건</div></div>
         <div className="stat"><div className="k">첫 <span className="num">4</span>{monthlyOnly ? '달' : '주'} 평균</div><div className="v num">{baseRoom.toFixed(1)} · {baseBath.toFixed(1)}</div><div className="s">객실 · 욕실</div></div>
       </div>
       <div className="ota-legend" aria-hidden="true">
