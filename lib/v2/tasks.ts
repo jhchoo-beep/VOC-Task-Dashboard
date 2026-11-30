@@ -55,13 +55,14 @@ export function sortTasks<T extends Pick<Task, 'severity' | 'priority_score'>>(t
 }
 
 /** 지점·상태·검색어로 거른다. 검색은 제목, 문제 정의, 해결 방안, 담당, 트리거, 카테고리, 관련 리뷰 */
-export function filterTasks<T extends Task>(tasks: T[], o: { branch: string; status: string; q: string }): T[] {
+export function filterTasks<T extends Task>(tasks: T[], o: { branch: string; status: string; q: string; names?: Record<string, string> }): T[] {
   const ql = o.q.trim().toLowerCase()
   return tasks.filter(t => {
     if (o.branch !== '전체' && t.branch !== o.branch) return false
     if (o.status !== ALL_STATUS && t.status !== o.status) return false
     if (!ql) return true
-    const hay = [t.title, t.problem_definition, t.solution, t.assignee, t.review_content, ...triggersOf(t), ...categoriesOf(t)]
+    const trs = triggersOf(t)
+    const hay = [t.title, t.problem_definition, t.solution, t.assignee, t.review_content, ...trs, ...trs.map(x => o.names?.[x]), ...categoriesOf(t)]
       .filter(Boolean).join(' ').toLowerCase()
     return hay.includes(ql)
   })
@@ -196,4 +197,33 @@ export function editorKey(value: string, s: number, e: number, key: string, mods
 export function prefillFrom(sp: { new?: string; branch?: string; title?: string }, branches: readonly string[]): { branch: string; title: string } | null {
   if (sp.new !== '1') return null
   return { branch: sp.branch && branches.includes(sp.branch) ? sp.branch : '', title: (sp.title ?? '').trim() }
+}
+
+// ─── 변심 트리거 짧은 이름 ─────────────────────────────
+// 트리거 원문(긴 문장)은 tasks.churn_trigger 에 그대로 두고, 화면용 짧은 이름은 churn_trigger_names 표에서 읽는다.
+// 표가 아직 없거나 그 트리거에 짧은 이름이 없으면 원문을 그대로 쓴다(폴백).
+export type TriggerNames = Record<string, string>
+
+export function triggerLabel(trigger: string, names: TriggerNames | null | undefined): { short: string; full: string; hasShort: boolean } {
+  const s = names?.[trigger]?.trim()
+  return s && s !== trigger ? { short: s, full: trigger, hasShort: true } : { short: trigger, full: trigger, hasShort: false }
+}
+
+/** churn_trigger_names 조회 결과 → { 원문: 짧은 이름 }. 빈 값·잘못된 행은 버린다 */
+export function namesFromRows(rows: unknown): TriggerNames {
+  const out: TriggerNames = {}
+  if (!Array.isArray(rows)) return out
+  for (const r of rows as ({ trigger_name?: unknown; short_name?: unknown } | null)[]) {
+    if (r && typeof r.trigger_name === 'string' && typeof r.short_name === 'string' && r.short_name.trim()) out[r.trigger_name] = r.short_name.trim()
+  }
+  return out
+}
+
+/** 처음 펼쳐 둘 트리거 묶음: 고른 과제(딥링크)가 속한 트리거 전부. 고른 과제가 없으면 모두 접는다 */
+export function triggersToOpen(tasks: Pick<Task, 'id' | 'churn_trigger'>[], selId: string | null | undefined): string[] {
+  if (!selId) return []
+  const t = tasks.find(x => x.id === selId)
+  if (!t) return []
+  const ts = triggersOf(t)
+  return ts.length ? ts : [UNCLASSIFIED]
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  countTasks, editorKey, filterTasks, groupByTrigger, linkLogContent, logContent, logLines, parseLog, prefillFrom, sortTasks, type Task,
+  countTasks, editorKey, filterTasks, groupByTrigger, linkLogContent, logContent, logLines, namesFromRows, parseLog, prefillFrom, sortTasks,
+  triggerLabel, triggersToOpen, type Task,
 } from './tasks'
 
 const task = (id: string, o: Partial<Task> = {}): Task => ({
@@ -112,5 +113,34 @@ describe('prefillFrom', () => {
     expect(prefillFrom({ new: '1', branch: '', title: 'x' }, B)).toEqual({ branch: '', title: 'x' })
     expect(prefillFrom({ new: '1', branch: '전체' }, B)).toEqual({ branch: '', title: '' })
     expect(prefillFrom({ branch: '신설', title: 'x' }, B)).toBeNull()
+  })
+})
+
+describe('변심 트리거 짧은 이름·처음 펼침', () => {
+  it('짧은 이름이 있으면 짧은 이름, 없으면 원문 그대로(폴백)', () => {
+    const long = '[신설] 변심 트리거 — 객실 배정 요청 미반영과 유료·제한 항목 사전 미고지로 기대 불일치'
+    expect(triggerLabel(long, { [long]: '배정 요청 미반영·유료 항목 미고지' }))
+      .toEqual({ short: '배정 요청 미반영·유료 항목 미고지', full: long, hasShort: true })
+    expect(triggerLabel(long, {})).toEqual({ short: long, full: long, hasShort: false })
+    expect(triggerLabel(long, null)).toEqual({ short: long, full: long, hasShort: false })
+    expect(triggerLabel(long, { [long]: '   ' }).hasShort).toBe(false)
+    expect(triggerLabel('소음 불만', { '소음 불만': '소음 불만' }).hasShort).toBe(false)
+  })
+  it('조회 행은 빈 짧은 이름·이상한 행을 버린다', () => {
+    expect(namesFromRows([{ trigger_name: 'a', short_name: ' A ' }, { trigger_name: 'b', short_name: '' }, { x: 1 }, null])).toEqual({ a: 'A' })
+    expect(namesFromRows(null)).toEqual({})
+  })
+  it('딥링크 과제가 속한 트리거만 펼친다. 트리거가 없으면 미분류, 고른 과제가 없으면 전부 접힘', () => {
+    const ts = [task('a', { churn_trigger: ['청결', '소음'] }), task('b', { churn_trigger: ['청결'] }), task('c')]
+    expect(triggersToOpen(ts, 'a')).toEqual(['청결', '소음'])
+    expect(triggersToOpen(ts, 'c')).toEqual(['미분류'])
+    expect(triggersToOpen(ts, null)).toEqual([])
+    expect(triggersToOpen(ts, 'zz')).toEqual([])
+  })
+  it('검색은 트리거 짧은 이름으로도 걸린다', () => {
+    const ts = [task('a', { churn_trigger: ['[제주] 변심 트리거 — 긴 문장'] }), task('b')]
+    const o = { branch: '전체', status: '전체', q: '방음' }
+    expect(filterTasks(ts, o)).toEqual([])
+    expect(filterTasks(ts, { ...o, names: { '[제주] 변심 트리거 — 긴 문장': '층간 방음 미흡' } }).map(t => t.id)).toEqual(['a'])
   })
 })
