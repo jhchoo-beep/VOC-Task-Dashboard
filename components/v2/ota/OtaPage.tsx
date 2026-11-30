@@ -11,6 +11,9 @@ type SP = { [k: string]: string | string[] | undefined }
 export default async function OtaPage({ sp, readOnly }: { sp: SP; readOnly: boolean }) {
   let props: OtaProps | null = null
   let error: string | null = null
+  // 점수와 채널 주소는 서로 기다릴 필요가 없어 동시에 읽는다(예전에는 점수를 다 읽은 뒤 주소를 읽었다)
+  const urlsP = getOtaUrls()
+  urlsP.catch(() => {})   // 점수 조회가 실패해 주소를 쓰지 않을 때 처리 안 된 거부로 남지 않게
   try {
     props = (await getOtaScoresProps()) as OtaProps
   } catch (e) {
@@ -19,7 +22,7 @@ export default async function OtaPage({ sp, readOnly }: { sp: SP; readOnly: bool
   }
   if (!props) return <main className="v2-console"><div className="empty">{error}</div></main>
 
-  const urls = await getOtaUrls()
+  const urls = await urlsP
   const str = (k: string) => (typeof sp[k] === 'string' ? (sp[k] as string) : undefined)
   const branches = branchesOf(props)
   const b = str('branch')
