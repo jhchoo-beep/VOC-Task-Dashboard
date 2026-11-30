@@ -3,7 +3,7 @@
 import { getTasksProps } from '@/lib/pageData'
 import { supabase } from '@/lib/supabase'
 import { ALL, BRANCHES, type Scope } from '@/lib/v2/metrics'
-import { ALL_STATUS, TASK_STATUSES, prefillFrom, type Task } from '@/lib/v2/tasks'
+import { ALL_STATUS, TASK_STATUSES, namesFromRows, prefillFrom, type Task, type TriggerNames } from '@/lib/v2/tasks'
 import TasksConsole from './TasksConsole'
 
 type SP = { [k: string]: string | string[] | undefined }
@@ -32,6 +32,16 @@ export default async function TasksView({ searchParams, embed = false }: { searc
     return <main className="v2-console"><div className="empty">수행과제를 읽지 못했습니다.</div></main>
   }
 
+  // 변심 트리거 짧은 이름. 표(churn_trigger_names)가 아직 없거나 읽기에 실패해도 화면은 원문으로 그대로 뜬다
+  let triggerNames: TriggerNames = {}
+  try {
+    const { data, error } = await supabase.from('churn_trigger_names').select('trigger_name,short_name')
+    if (error) console.warn('트리거 짧은 이름 조회 실패(원문으로 표시)', error.message)
+    else triggerNames = namesFromRows(data)
+  } catch (e) {
+    console.warn('트리거 짧은 이름 조회 실패(원문으로 표시)', (e as Error).message)
+  }
+
   const b = str('branch')
   const st = str('status')
   return (
@@ -41,6 +51,7 @@ export default async function TasksView({ searchParams, embed = false }: { searc
       months={props.months}
       currentMonth={props.currentMonth}
       initialSel={pick}
+      triggerNames={triggerNames}
       initialBranch={b && (BRANCHES as readonly string[]).includes(b) ? (b as Scope) : ALL}
       initialStatus={st && (TASK_STATUSES as readonly string[]).includes(st) ? st : ALL_STATUS}
       prefill={embed ? null : prefillFrom({ new: str('new'), branch: b, title: str('title') }, BRANCHES)}

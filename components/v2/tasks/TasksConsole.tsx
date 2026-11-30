@@ -9,8 +9,8 @@ import { supabase } from '@/lib/supabase'
 import { formatMonth } from '@/lib/utils'
 import { ALL, BRANCHES, type Scope } from '@/lib/v2/metrics'
 import {
-  ALL_STATUS, TASK_STATUSES, countTasks, filterTasks, groupByTrigger, sortTasks, triggersOf, UNCLASSIFIED,
-  type Task, type TaskLog,
+  ALL_STATUS, TASK_STATUSES, countTasks, filterTasks, groupByTrigger, sortTasks, triggerLabel, triggersOf, triggersToOpen, UNCLASSIFIED,
+  type Task, type TaskLog, type TriggerNames,
 } from '@/lib/v2/tasks'
 import { SearchIcon, mLabel } from '../parts'
 import { Chevron, SevPill, StatusPill, mdOf } from './bits'
@@ -28,6 +28,8 @@ interface Props {
   months: string[]
   currentMonth: string
   initialSel: string | null
+  /** 변심 트리거 원문 → 짧은 이름. 비어 있으면 원문 그대로 */
+  triggerNames: TriggerNames
   initialBranch: Scope
   initialStatus: string
   prefill: { branch: string; title: string } | null
@@ -61,7 +63,9 @@ export default function TasksConsole(p: Props) {
   const [q, setQ] = useState('')
   const [view, setView] = useState<View>('trigger')
   const [sel, setSel] = useState<string | null>(p.initialSel)
-  const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
+  // 트리거 묶음은 처음에 모두 접는다. 딥링크(?id=)로 들어오면 그 과제가 속한 트리거만 펼친다.
+  // 펼침은 트리거 원문(묶음 키) 하나당 하나 — 묶음마다 독립이다
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set(triggersToOpen(p.tasks, p.initialSel)))
   const [links, setLinks] = useState<Record<string, TriggerLink>>({})
   const [logs, setLogs] = useState<Record<string, TaskLog[]>>({})
   const [logsState, setLogsState] = useState<LogsState>('loading')
@@ -81,7 +85,8 @@ export default function TasksConsole(p: Props) {
   const tasks = useMemo(() => p.tasks.map(t => (statusOverride[t.id] ? { ...t, status: statusOverride[t.id] } : t)), [p.tasks, statusOverride])
   const scoped = useMemo(() => (branch === ALL ? tasks : tasks.filter(t => t.branch === branch)), [tasks, branch])
   const counts = useMemo(() => countTasks(scoped), [scoped])
-  const visible = useMemo(() => sortTasks(filterTasks(tasks, { branch, status, q })), [tasks, branch, status, q])
+  const names = p.triggerNames
+  const visible = useMemo(() => sortTasks(filterTasks(tasks, { branch, status, q, names })), [tasks, branch, status, q, names])
   const groups = useMemo(() => groupByTrigger(visible), [visible])
   const first = view === 'trigger' ? groups[0]?.tasks[0] : visible[0]
   const cur = visible.find(t => t.id === sel) ?? first ?? null
@@ -145,11 +150,14 @@ export default function TasksConsole(p: Props) {
 
   const pick = (id: string) => {
     setSel(id)
+    // 과제 목록 보기에서 고른 과제도, 트리거별 보기로 돌아오면 그 트리거가 펼쳐져 있게
+    const open = triggersToOpen(tasks, id)
+    if (open.some(t => !expanded.has(t))) setExpanded(prev => new Set([...prev, ...open]))
     if (typeof window !== 'undefined' && window.matchMedia('(max-width: 820px)').matches) {
       requestAnimationFrame(() => detailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
     }
   }
-  const toggleGroup = (t: string) => setCollapsed(prev => { const n = new Set(prev); if (n.has(t)) n.delete(t); else n.add(t); return n })
+  const toggleGroup = (t: string) => setExpanded(prev => { const n = new Set(prev); if (n.has(t)) n.delete(t); else n.add(t); return n })
 
   const patchDraft = useCallback((id: string, patch: Partial<Draft>) =>
     setDrafts(d => ({ ...d, [id]: { ...(d[id] ?? EMPTY_DRAFT), ...patch } })), [])
@@ -217,7 +225,9 @@ export default function TasksConsole(p: Props) {
           <span className="r"><StatusPill status={t.status} /></span>
         </span>
         <span className="li-t sm tk-clamp2">{t.title}</span>
-        {!sub && triggersOf(t).length > 0 && <span className="tk-row-sub tk-ell">{triggersOf(t).join(' · ')}</span>}
+        {!sub && triggersOf(t).length > 0 && (
+          <span className="tk-row-sub tk-ell" title={triggersOf(t).join('\n')}>{triggersOf(t).map(x => triggerLabel(x, names).short).join(' · ')}</span>
+        )}
         <span className="tk-row-sub">진행 사항 <span className="num">{ls ? ls.length : '–'}</span>{last ? <> · 마지막 <span className="num">{mdOf(last.slice(0, 10))}</span></> : null}</span>
       </button>
     )
@@ -285,28 +295,45 @@ export default function TasksConsole(p: Props) {
               <div className="empty">{p.tasks.length === 0 ? `${p.currentMonth ? formatMonth(p.currentMonth) : '이 달'} 수행과제 없음` : '조건에 맞는 수행과제 없음'}</div>
             )}
             {view === 'list' && visible.map(t => row(t))}
-            {view === 'trigger' && groups.map(g => {
-              const open = !collapsed.has(g.trigger)
+            {view === 'trigger' && groups.map((g, gi) => {
+              // 🔴 펼침 상태는 트리거 원문(g.trigger) 하나에만 묶는다. key 도 원문 — 순서(gi)로 잡으면 필터가 바뀔 때 다른 묶음으로 샌다
+              const open = expanded.has(g.trigger)
               const c = countTasks(g.tasks)
               const brs = [...new Set(g.tasks.map(t => t.branch).filter(Boolean))]
               const link = links[g.trigger]
+              const lb = triggerLabel(g.trigger, names)
+              const hasCur = !open && !!cur && g.tasks.some(t => t.id === cur.id)
+              const bodyId = `tk-grp-${gi}`
+              const parts = (['진행중', '시작전', '보류'] as const).filter(s => c.byStatus[s] > 0)
               return (
-                <div key={g.trigger} className="tk-grp">
-                  <div className="tk-grp-h">
-                    <button type="button" className="tk-grp-btn" aria-expanded={open} onClick={() => toggleGroup(g.trigger)}>
-                      <span className="li-meta">
-                        <Chevron open={open} />
-                        <span className="tk-ell">{brs.join(', ')} · 과제 <span className="num">{g.tasks.length}</span>{c.byStatus['진행중'] ? <> · 진행중 <span className="num">{c.byStatus['진행중']}</span></> : null}</span>
+                <div key={g.trigger} className={`tk-grp${open ? ' open' : ''}`}>
+                  <div className={`tk-grp-h${hasCur ? ' has-cur' : ''}`}>
+                    <button type="button" className="tk-grp-btn" aria-expanded={open} aria-controls={open ? bodyId : undefined}
+                      title={lb.hasShort ? lb.full : undefined} onClick={() => toggleGroup(g.trigger)}>
+                      <span className="tk-grp-top">
+                        <span className="tk-chevbox"><Chevron open={open} /></span>
+                        <span className={`tk-grp-t${g.trigger === UNCLASSIFIED ? ' dim' : ''}`}>{lb.short}</span>
+                        <span className="tk-grp-n">과제 <span className="num">{g.tasks.length}</span></span>
+                      </span>
+                      <span className="li-meta tk-grp-meta">
+                        <span className="tk-ell">
+                          {brs.join(', ')}
+                          {parts.map(s => <span key={s}> · <span className={`tk-grp-s s-${s}`}>{s} <span className="num">{c.byStatus[s]}</span></span></span>)}
+                        </span>
                         <span className="r">완료 <span className="num">{c.done}/{c.total}</span></span>
                       </span>
-                      <span className={`tk-grp-t${g.trigger === UNCLASSIFIED ? ' dim' : ''}`}>{g.trigger}</span>
                       <span className="tk-gbar" aria-hidden="true"><i className={c.pct === 100 ? 'full' : ''} style={{ width: `${c.pct ?? 0}%` }} /></span>
                     </button>
                     {link?.url && (
                       <a className="lnk tk-grp-link" href={link.url} target="_blank" rel="noopener noreferrer">{link.label || '참고'} ↗</a>
                     )}
                   </div>
-                  {open && g.tasks.map(t => row(t, true))}
+                  {open && (
+                    <div className="tk-grp-body" id={bodyId}>
+                      {lb.hasShort && <div className="tk-grp-full">{lb.full}</div>}
+                      {g.tasks.map(t => row(t, true))}
+                    </div>
+                  )}
                 </div>
               )
             })}
@@ -325,7 +352,7 @@ export default function TasksConsole(p: Props) {
           {cur
             ? <TaskSide key={cur.id} task={cur} embed={p.embed} updating={updatingId === cur.id}
                 onStatus={s => changeStatus(cur.id, s)} onEdit={() => setForm({ mode: 'edit', task: cur })} onDelete={() => deleteTask(cur.id)}
-                links={links} onSaveLink={saveLink} onDeleteLink={deleteLink} />
+                links={links} names={names} onSaveLink={saveLink} onDeleteLink={deleteLink} />
             : <div className="muted" style={{ fontSize: 13, fontWeight: 600 }}>고른 과제 없음</div>}
         </aside>
       </div>

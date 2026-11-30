@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useState } from 'react'
 import { formatMonth } from '@/lib/utils'
-import { TASK_STATUSES, UNCLASSIFIED, categoriesOf, triggersOf, type Task } from '@/lib/v2/tasks'
+import { TASK_STATUSES, UNCLASSIFIED, categoriesOf, triggerLabel, triggersOf, type Task, type TriggerNames } from '@/lib/v2/tasks'
 import { SevPill, StatusPill } from './bits'
 
 export interface TriggerLink { url: string; label: string | null }
@@ -16,11 +16,12 @@ interface Props {
   onEdit: () => void
   onDelete: () => void
   links: Record<string, TriggerLink>
+  names: TriggerNames
   onSaveLink: (trigger: string, url: string, label: string) => Promise<boolean>
   onDeleteLink: (trigger: string) => Promise<boolean>
 }
 
-export default function TaskSide({ task, embed, updating, onStatus, onEdit, onDelete, links, onSaveLink, onDeleteLink }: Props) {
+export default function TaskSide({ task, embed, updating, onStatus, onEdit, onDelete, links, names, onSaveLink, onDeleteLink }: Props) {
   const triggers = triggersOf(task)
   const cats = categoriesOf(task)
   const taskLink = task.link_url?.trim()
@@ -77,7 +78,7 @@ export default function TaskSide({ task, embed, updating, onStatus, onEdit, onDe
         <div className="sec-k">변심 트리거</div>
         {triggers.length === 0 && <span className="dim tk-small">{UNCLASSIFIED}</span>}
         <div className="tk-trigs">
-          {triggers.map(t => <TriggerItem key={t} trigger={t} link={links[t] ?? null} embed={embed} onSave={onSaveLink} onDelete={onDeleteLink} />)}
+          {triggers.map(t => <TriggerItem key={t} trigger={t} short={triggerLabel(t, names)} link={links[t] ?? null} embed={embed} onSave={onSaveLink} onDelete={onDeleteLink} />)}
         </div>
       </div>
 
@@ -99,8 +100,8 @@ export default function TaskSide({ task, embed, updating, onStatus, onEdit, onDe
   )
 }
 
-function TriggerItem({ trigger, link, embed, onSave, onDelete }: {
-  trigger: string; link: TriggerLink | null; embed: boolean
+function TriggerItem({ trigger, short, link, embed, onSave, onDelete }: {
+  trigger: string; short: ReturnType<typeof triggerLabel>; link: TriggerLink | null; embed: boolean
   onSave: Props['onSaveLink']; onDelete: Props['onDeleteLink']
 }) {
   const [open, setOpen] = useState(false)
@@ -123,7 +124,8 @@ function TriggerItem({ trigger, link, embed, onSave, onDelete }: {
   }
   return (
     <div className="tk-trig">
-      <div className="tk-trig-t">{trigger}</div>
+      <div className="tk-trig-t">{short.short}</div>
+      {short.hasShort && <div className="tk-trig-full">{short.full}</div>}
       <div className="tk-trig-a">
         {link?.url
           ? <a className="lnk" href={link.url} target="_blank" rel="noopener noreferrer">{link.label || '참고'} ↗</a>

@@ -121,6 +121,16 @@ attachments JSONB  -- Drive fileId 배열 [{fileId,name}], 최대 5장. 진행�
 created_at TIMESTAMPTZ
 ```
 
+### `churn_trigger_names` — 변심 트리거 짧은 이름 (화면 표시용)
+```sql
+trigger_name TEXT PK   -- 트리거 원문. tasks.churn_trigger 원소·churn_trigger_links.trigger_name·노션 부모 제목과 같은 문장
+short_name   TEXT      -- 현상 명사형 짧은 이름(지점 접두·원인·처방 없음)
+created_at / updated_at TIMESTAMPTZ
+```
+> 2.0 수행과제 탭이 트리거 줄에 짧은 이름을 크게, 원문은 펼침·마우스 올림으로 보여 준다. 행이 없거나 표가 없으면 원문 그대로(폴백).
+> RLS 켜짐(SELECT만 공개). 쓰기는 `/voc-analysis` 스킬이 MCP로. 생성 SQL: `docs/superpowers/migrations/2026-11-30-churn-trigger-names.sql`.
+> `churn_trigger_links`에 칸을 더하지 않은 이유: 그 표는 링크 있는 트리거만 행이 있고(url NOT NULL), 링크 삭제가 행을 통째로 지운다.
+
 ### `raw_reviews` — 원본 수집 데이터 (미처리)
 ```sql
 id           UUID PK
