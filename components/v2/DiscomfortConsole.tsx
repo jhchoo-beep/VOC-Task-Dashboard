@@ -136,13 +136,13 @@ export default function DiscomfortConsole(p: Props) {
             {tab === 'rank' && (listRanks.length ? listRanks.map(r => (
               <button type="button" key={r.phenomenon} className={`li${sel === r.phenomenon ? ' on' : ''}`} onClick={() => setSel(r.phenomenon)}>
                 <span className="li-meta">
-                  <Tip text={`불편 건수 ${ranks.indexOf(r) + 1}위`}><span className="num">{ranks.indexOf(r) + 1}</span></Tip>
+                  <Tip text="불편 건수 순위"><span className="num">{ranks.indexOf(r) + 1}</span></Tip>
                   <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.galaxy} · {r.owner || '주체 미정'}{p.scope === ALL ? ` · ${r.branches.join(', ')}` : ''}</span>
-                  <Tip className="r" text={`불편 지수에 이 불편이 더한 몫 +${f1(r.contrib)}점 (${scopeName} ${period} 불편 ${r.count}건 ÷ 분석한 리뷰 ${cell.n}건 × 100)`}><span className="tone-know num">+{f1(r.contrib)}</span></Tip>
+                  <Tip className="r" text="불편 지수 기여분"><span className="tone-know num">+{f1(r.contrib)}</span></Tip>
                 </span>
                 <span style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
                   <span className="li-t" style={{ flex: 1, minWidth: 0 }}>{r.phenomenon}</span>
-                  <Tip text={`${scopeName} ${period} 리뷰에서 이 불편이 나온 건수 ${r.count}건 (리뷰 ${r.reviews}건)`}><b className="num" style={{ fontSize: 18 }}>{r.count}</b></Tip>
+                  <Tip text="불편 건수"><b className="num" style={{ fontSize: 18 }}>{r.count}</b></Tip>
                 </span>
               </button>
             )) : <div className="empty">{ql ? '검색 결과 없음' : '불편 없음'}</div>)}
@@ -155,7 +155,7 @@ export default function DiscomfortConsole(p: Props) {
                   <span className="li-meta">
                     <span className={`score num${r.score != null && r.score < 9 ? ' low' : ''}`}>{f1(r.score)}</span>
                     <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.channel} · {r.branch} · {md(r.date)}</span>
-                    {r.neg > 0 && <Tip className="r" text={`이 리뷰에서 찾은 불편 ${r.neg}건`}><span className="tone-over">불편 <span className="num">{r.neg}</span></span></Tip>}
+                    {r.neg > 0 && <Tip className="r" text="이 리뷰의 불편 건수"><span className="tone-over">불편 <span className="num">{r.neg}</span></span></Tip>}
                   </span>
                   <span className="li-t sm" style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{t || '글 없음'}</span>
                 </button>
