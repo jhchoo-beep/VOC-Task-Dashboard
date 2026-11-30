@@ -22,7 +22,8 @@ export const TARGET_INTEGRATED = targetScoreOf(10, null)   // 9.0 — 통합(10�
 export type TimeMode = 'weekly' | 'monthly'
 
 export interface DistWeek { week: string; scores: number[]; avgScore?: number; granularity?: 'week' | 'month' }
-export interface ReviewRateWeek { week: string; reviewCount: number; checkoutCount: number; ratePct: number }
+// checkoutSource: 분모가 Wings 자동 집계(크론)인지 손 입력인지. 월 묶음 행에는 없다.
+export interface ReviewRateWeek { week: string; reviewCount: number; checkoutCount: number; ratePct: number; checkoutSource?: 'manual' | 'wings' }
 export interface ComplaintWeek { week: string; room: number; bathroom: number }
 export interface VocRow { week_start: string; band: string; sentiment: string; keyword: string }
 

@@ -58,7 +58,7 @@ export function RatePanel({ raw, mode, readOnly, onInput }: { raw: ReviewRateWee
           <thead><tr><th>{mode === 'monthly' ? '월' : '주'}</th><th>신규 리뷰</th><th>체크아웃</th><th>작성률</th></tr></thead>
           <tbody>
             {[...rows].reverse().map(r => (
-              <tr key={r.week}><td className="num">{r.week}</td><td className="num">{r.reviewCount}</td><td className="num">{r.checkoutCount}</td><td className="num"><b>{r.ratePct}%</b></td></tr>
+              <tr key={r.week}><td className="num">{r.week}</td><td className="num">{r.reviewCount}</td><td className="num" title={r.checkoutSource === 'wings' ? 'Wings 자동 집계' : r.checkoutSource === 'manual' ? '손 입력' : undefined}>{r.checkoutCount}</td><td className="num"><b>{r.ratePct}%</b></td></tr>
             ))}
           </tbody>
         </table>

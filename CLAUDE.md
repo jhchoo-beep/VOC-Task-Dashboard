@@ -217,6 +217,8 @@ property_id    INTEGER FK → ota_properties
 week_start     DATE
 checkout_count INTEGER
 created_at     TIMESTAMPTZ
+source         TEXT        -- 'manual'(손 입력, 기본값) | 'wings'(크론·소급 자동 집계) — 2026-11-30
+updated_at     TIMESTAMPTZ
 -- UNIQUE (property_id, week_start)
 ```
 
@@ -314,7 +316,11 @@ Raw Data
 2. **파생 배치** — `npm run derive:ota`가 `raw_reviews`를 읽어 산출. 이 행은 `source='derived'`
    - `--fill-empty`는 `source='manual'` 행을 덮어쓰지 않는다(사람 손이 닿은 행 보존)
    - 점수 분포는 실제 `rating` 집계로 LLM을 거치지 않고, 불만·VOC만 LLM 배치를 탄다
-   - 체크아웃 수는 파생 대상이 아니다 — **채널 단위** 수기 입력값이다(`POST /api/ota/channel-checkouts`)
+   - 체크아웃 수는 **채널 단위**다. 2026-11-30부터 Wings 「전체 고객 목록」에서 자동으로 센다:
+     Vercel Cron `/api/cron/wings-checkouts`(화 04:00 KST, property별 최근 스냅샷 구간 2개 재계산) · 과거 주는
+     `scripts/backfill-wings-checkouts.ts`(이 PC에서). 계산 = `lib/wingsCheckouts.ts`(원본 스크립트 술어·매핑 1:1).
+     구간 = 직전 스냅샷 다음 날 ~ 그 스냅샷 날(최대 7일, 월요일 스냅샷이면 화~월). 자동 행은 `source='wings'`,
+     손 입력(`POST /api/ota/channel-checkouts`)은 `source='manual'`이고 자동 실행이 절대 덮어쓰지 않는다
 
 ---
 

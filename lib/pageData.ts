@@ -77,7 +77,8 @@ export async function getOtaScoresProps() {
     fetchAllRows('ota_score_dist', '*', q => q.order('week_start', { ascending: true })),
     fetchAllRows('ota_complaints', '*', q => q.order('week_start', { ascending: true })),
     fetchAllRows('ota_voc', '*', q => q.order('week_start', { ascending: false })),
-    fetchAllRows('ota_channel_checkouts', 'property_id,week_start,checkout_count', q => q.order('week_start', { ascending: true })),
+    // '*' 인 이유: source 칸(manual|wings)은 2026-11-30 마이그레이션으로 생긴다. 칸 이름을 적으면 마이그레이션 전엔 이 페이지 전체가 깨진다.
+    fetchAllRows('ota_channel_checkouts', '*', q => q.order('week_start', { ascending: true })),
   ])
 
   const scores     = scoresRaw
@@ -177,15 +178,20 @@ export async function getOtaScoresProps() {
   // 아무 의미 없는 비율이 나온다(실측: 신설 Booking 4/119 = 3.4%).
   // 체크아웃이 없는 채널은 행을 한 줄도 만들지 않는다 — UI가 안내 문구를 띄운다.
   const checkoutByPropWeek = new Map<string, number>()
-  ;checkoutsRaw.forEach((c: any) => checkoutByPropWeek.set(`${c.property_id}|${c.week_start}`, c.checkout_count))
+  const checkoutSourceByPropWeek = new Map<string, 'manual' | 'wings'>()
+  ;checkoutsRaw.forEach((c: any) => {
+    checkoutByPropWeek.set(`${c.property_id}|${c.week_start}`, c.checkout_count)
+    // Wings 자동 집계(크론)인지 사람이 넣은 값인지. 칸이 없던 행·null 은 손 입력이다.
+    checkoutSourceByPropWeek.set(`${c.property_id}|${c.week_start}`, c.source === 'wings' ? 'wings' : 'manual')
+  })
 
-  const reviewRate = dist2<{ week: string; reviewCount: number; checkoutCount: number; ratePct: number }[]>()
+  const reviewRate = dist2<{ week: string; reviewCount: number; checkoutCount: number; ratePct: number; checkoutSource?: 'manual' | 'wings' }[]>()
   properties.forEach((p: any) => {
     const snaps = scores
       .filter((s: any) => s.property_id === p.property_id)
       .sort((a: any, b: any) => a.recorded_at < b.recorded_at ? -1 : 1)
 
-    const rows: { week: string; reviewCount: number; checkoutCount: number; ratePct: number }[] = []
+    const rows: { week: string; reviewCount: number; checkoutCount: number; ratePct: number; checkoutSource?: 'manual' | 'wings' }[] = []
     for (let i = 1; i < snaps.length; i++) {
       const ws = snaps[i].recorded_at
       const co = checkoutByPropWeek.get(`${p.property_id}|${ws}`)
@@ -202,6 +208,7 @@ export async function getOtaScoresProps() {
         reviewCount: delta,
         checkoutCount: co,
         ratePct: Math.round(delta / co * 1000) / 10,
+        checkoutSource: checkoutSourceByPropWeek.get(`${p.property_id}|${ws}`),
       })
     }
     put(reviewRate, p.branch, p.ota_name, rows)

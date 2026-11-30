@@ -11,8 +11,9 @@ export async function POST(req: NextRequest) {
     if (!propertyId || !weekStart || checkoutCount == null) {
       return NextResponse.json({ error: 'propertyId, weekStart, checkoutCount 필수' }, { status: 400 })
     }
+    // source='manual' 을 명시한다 — Wings 자동 행(source='wings')을 사람이 고쳐 쓰면 그 뒤로는 크론이 덮어쓰지 않는다.
     const { error } = await supabase.from('ota_channel_checkouts').upsert(
-      { property_id: Number(propertyId), week_start: weekStart, checkout_count: Number(checkoutCount) },
+      { property_id: Number(propertyId), week_start: weekStart, checkout_count: Number(checkoutCount), source: 'manual' },
       { onConflict: 'property_id,week_start' }
     )
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })

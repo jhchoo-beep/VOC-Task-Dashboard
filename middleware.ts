@@ -7,6 +7,9 @@ export async function middleware(req: NextRequest) {
 
   if (pathname.startsWith('/api/auth')) return NextResponse.next()
 
+  // Vercel Cron 경로: 로그인 세션이 없다. 라우트가 Authorization: Bearer <CRON_SECRET> 으로 직접 막는다.
+  if (pathname.startsWith('/api/cron/')) return NextResponse.next()
+
   // 임베드 경로: 로그인 대신 토큰(?key=)으로만 접근 허용 (노션 등 외부 iframe용)
   if (pathname.startsWith('/embed')) {
     const key = req.nextUrl.searchParams.get('key')
