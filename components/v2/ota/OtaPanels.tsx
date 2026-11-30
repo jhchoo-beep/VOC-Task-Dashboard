@@ -1,11 +1,11 @@
 'use client'
-// OTA 점수 2.0 — 채널 상세 서브탭 4종(리뷰 작성률·점수 분포·불만 분석·VOC). 1.0 의 같은 탭과 같은 값을 그린다.
+// OTA 점수 2.0 — 채널 상세 서브탭 3종(리뷰 작성률·점수 분포·불만 분석). 1.0 의 같은 탭과 같은 값을 그린다.
 import { useState } from 'react'
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { bandsFor } from '@/lib/otaDetail'
 import {
   calcWeekAvg, groupComplaintsByMonth, groupDistByMonth, groupReviewRateByMonth,
-  type ComplaintWeek, type DistWeek, type ReviewRateWeek, type VocRow, type TimeMode,
+  type ComplaintWeek, type DistWeek, type ReviewRateWeek, type TimeMode,
 } from '@/lib/v2/ota'
 import { AXIS, ChartTip, GRID } from './OtaCharts'
 
@@ -223,53 +223,3 @@ export function ComplaintPanel({ raw, memo, mode, monthlyOnly }: { raw: Complain
   )
 }
 
-// ── VOC 키워드 ────────────────────────────────────────────────────────
-export function VocPanel({ rows, mode }: { rows: VocRow[]; mode: TimeMode }) {
-  const weeks = [...new Set(rows.map(v => v.week_start))].sort().reverse()
-  const months = [...new Set(rows.map(v => v.week_start.substring(0, 7)))].sort().reverse()
-  const periods = mode === 'weekly' ? weeks : months
-  const [pick, setPick] = useState('')
-  const period = periods.includes(pick) ? pick : periods[0] ?? ''
-  if (!period) return <div className="ota-none">데이터 없음</div>
-
-  const list = mode === 'weekly' ? rows.filter(v => v.week_start === period) : rows.filter(v => v.week_start.startsWith(period))
-  const bands = [...new Set(list.map(v => v.band))]
-  const chip = (p: string) => (mode === 'weekly' ? `${+p.substring(5, 7)}/${+p.substring(8, 10)}` : `${+p.substring(5, 7)}월`)
-
-  return (
-    <>
-      <div className="ota-chips" role="group" aria-label={mode === 'weekly' ? 'VOC 주' : 'VOC 달'}>
-        {periods.map(p => (
-          <button type="button" key={p} className={`ota-chip${p === period ? ' on' : ''}`} aria-pressed={p === period} onClick={() => setPick(p)}>
-            <span className="num">{chip(p)}</span>
-          </button>
-        ))}
-      </div>
-      {list.length === 0
-        ? <div className="ota-none">데이터 없음</div>
-        : bands.map(band => {
-          const good = list.filter(v => v.band === band && v.sentiment === 'good')
-          const bad = list.filter(v => v.band === band && v.sentiment === 'bad')
-          return (
-            <div key={band} className="ota-voc-band">
-              <div className="ota-voc-h"><span className="num">{band}</span></div>
-              <div className={`ota-voc-cols${good.length && bad.length ? '' : ' one'}`}>
-                {good.length > 0 && (
-                  <div>
-                    <div className="ota-voc-k tone-ok">좋아요 <span className="num">{good.length}</span></div>
-                    <div className="ota-voc-list">{good.map((v, i) => <span key={i} className="ota-kw ok">{v.keyword}</span>)}</div>
-                  </div>
-                )}
-                {bad.length > 0 && (
-                  <div>
-                    <div className="ota-voc-k tone-over">나빠요 <span className="num">{bad.length}</span></div>
-                    <div className="ota-voc-list">{bad.map((v, i) => <span key={i} className="ota-kw warn">{v.keyword}</span>)}</div>
-                  </div>
-                )}
-              </div>
-            </div>
-          )
-        })}
-    </>
-  )
-}

@@ -11,18 +11,17 @@ import {
   type ChannelNow, type Now, type OtaProps, type TimeMode,
 } from '@/lib/v2/ota'
 import { NewReviewBars, TrendBlock, colorOf } from './OtaCharts'
-import { ComplaintPanel, DistPanel, RatePanel, VocPanel } from './OtaPanels'
+import { ComplaintPanel, DistPanel, RatePanel } from './OtaPanels'
 import OtaInputModal, { INPUT_LABEL, type InputMode } from './OtaInputModal'
 import '@/app/v2/ota/ota.css'
 
 type Sel = { kind: 'compare' } | { kind: 'item'; branch: string; ota: string }
-type Sub = 'trend' | 'rate' | 'dist' | 'complaint' | 'voc'
+type Sub = 'trend' | 'rate' | 'dist' | 'complaint'
 const SUBS: { id: Sub; label: string; mode: InputMode }[] = [
   { id: 'trend', label: '점수 추이', mode: 'basic' },
   { id: 'rate', label: '리뷰 작성률', mode: 'checkouts' },
   { id: 'dist', label: '점수 분포', mode: 'score-dist' },
   { id: 'complaint', label: '불만 분석', mode: 'complaints' },
-  { id: 'voc', label: 'VOC', mode: 'voc' },
 ]
 
 interface Props {
@@ -382,7 +381,6 @@ function ChannelView({ data, branches, c, mode, sub, onSub, readOnly, onInput }:
         {sub === 'rate' && <RatePanel raw={rateRaw} mode={eff} readOnly={readOnly} onInput={onInput} />}
         {sub === 'dist' && <DistPanel raw={data.scoreDist[c.branch]?.[c.ota] ?? []} scale={c.scale} target={c.target} mode={eff} monthlyOnly={monthlyOnly} />}
         {sub === 'complaint' && <ComplaintPanel raw={data.complaints[c.branch]?.[c.ota] ?? []} memo={data.complaintMemos[c.branch]?.[c.ota] ?? ''} mode={eff} monthlyOnly={monthlyOnly} />}
-        {sub === 'voc' && <VocPanel rows={data.voc[c.branch]?.[c.ota] ?? []} mode={mode} />}
       </div>
     </>
   )

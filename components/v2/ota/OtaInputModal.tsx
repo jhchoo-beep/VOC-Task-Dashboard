@@ -3,20 +3,16 @@
 // 임베드(읽기 전용)에서는 이 모달을 여는 버튼 자체를 그리지 않는다.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { bandsFor, type Granularity } from '@/lib/otaDetail'
-import { VOC_BANDS_10 } from '@/lib/v2/ota'
 
-export type InputMode = 'basic' | 'checkouts' | 'score-dist' | 'complaints' | 'voc'
+export type InputMode = 'basic' | 'checkouts' | 'score-dist' | 'complaints'
 
 export const INPUT_LABEL: Record<InputMode, string> = {
   'basic': '점수 · 리뷰 수',
   'checkouts': '주간 체크아웃 수',
   'score-dist': '점수 분포',
   'complaints': '불만 건수',
-  'voc': 'VOC 키워드',
 }
 
-// 5점 척도(에어비앤비·NOL)는 1~5점을 그대로 쓴다 — 10점으로 환산하지 않는다
-const vocBandsFor = (scoreMax: number) => (scoreMax === 5 ? [...bandsFor(5)].reverse() : VOC_BANDS_10)
 const fmtSnap = (iso: string) => `${+iso.substring(5, 7)}월 ${+iso.substring(8, 10)}일`
 
 export default function OtaInputModal({ branch, ota, propertyId, scoreMax, mode, checkoutDates, granularity, onClose, onSaved }: {
@@ -28,8 +24,7 @@ export default function OtaInputModal({ branch, ota, propertyId, scoreMax, mode,
 }) {
   const today = new Date(); const pad = (n: number) => String(n).padStart(2, '0')
   const todayStr = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`
-  const vocBands = vocBandsFor(scoreMax)
-  const usesGranularity = mode === 'score-dist' || mode === 'complaints' || mode === 'voc'
+  const usesGranularity = mode === 'score-dist' || mode === 'complaints'
   const monthlyInput = usesGranularity && granularity === 'month'
   const snapshotDates = useMemo(() => [...checkoutDates].sort().reverse(), [checkoutDates])
   const useSnapshotPick = mode === 'checkouts' && snapshotDates.length > 0
@@ -48,7 +43,6 @@ export default function OtaInputModal({ branch, ota, propertyId, scoreMax, mode,
   const [bathComp, setBath] = useState('0')
   const [memo, setMemo] = useState('')
   const [headline, setHeadline] = useState('')
-  const [vocItems, setVocItems] = useState<{ band: string; sentiment: 'good' | 'bad'; keyword: string }[]>([{ band: vocBands[0], sentiment: 'good', keyword: '' }])
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const box = useRef<HTMLDivElement>(null)
@@ -86,14 +80,9 @@ export default function OtaInputModal({ branch, ota, propertyId, scoreMax, mode,
         const counts: Record<string, number> = {}
         nums.forEach((v, i) => { counts[`score_${i + 1}`] = v })
         await post('/api/ota/score-dist', { propertyId, weekStart: date, granularity, scoreMax, counts })
-      } else if (mode === 'complaints') {
-        if (!date) throw new Error('날짜를 넣어 주세요.')
-        await post('/api/ota/complaints', { propertyId, weekStart: date, granularity, roomComplaints: parseInt(roomComp) || 0, bathroomComplaints: parseInt(bathComp) || 0, memo, headline })
       } else {
         if (!date) throw new Error('날짜를 넣어 주세요.')
-        const items = vocItems.filter(v => v.keyword.trim())
-        if (!items.length) throw new Error('키워드를 1개 이상 넣어 주세요.')
-        await post('/api/ota/voc', { propertyId, weekStart: date, granularity, items })
+        await post('/api/ota/complaints', { propertyId, weekStart: date, granularity, roomComplaints: parseInt(roomComp) || 0, bathroomComplaints: parseInt(bathComp) || 0, memo, headline })
       }
       onSaved()
     } catch (e) {
@@ -102,9 +91,6 @@ export default function OtaInputModal({ branch, ota, propertyId, scoreMax, mode,
       setSaving(false)
     }
   }
-
-  const setVoc = (i: number, field: 'band' | 'sentiment' | 'keyword', value: string) =>
-    setVocItems(prev => prev.map((it, k) => (k === i ? { ...it, [field]: value } : it)))
 
   return (
     <div className="ota-modal-bg" onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}>
@@ -168,25 +154,6 @@ export default function OtaInputModal({ branch, ota, propertyId, scoreMax, mode,
             <label className="ota-f"><span>한 줄 요약</span><input className="ota-in" type="text" maxLength={60} value={headline} onChange={e => setHeadline(e.target.value)} /></label>
             <label className="ota-f"><span>운영 메모</span><input className="ota-in" type="text" value={memo} onChange={e => setMemo(e.target.value)} /></label>
           </>
-        )}
-
-        {mode === 'voc' && (
-          <div className="ota-voc-in">
-            {vocItems.map((it, i) => (
-              <div key={i} className="ota-voc-row">
-                <select className="ota-in" aria-label="점수 밴드" value={it.band} onChange={e => setVoc(i, 'band', e.target.value)}>
-                  {vocBands.map(b => <option key={b} value={b}>{b}</option>)}
-                </select>
-                <select className="ota-in" aria-label="감정" value={it.sentiment} onChange={e => setVoc(i, 'sentiment', e.target.value)}>
-                  <option value="good">좋아요</option>
-                  <option value="bad">나빠요</option>
-                </select>
-                <input className="ota-in" type="text" aria-label="키워드" value={it.keyword} onChange={e => setVoc(i, 'keyword', e.target.value)} />
-                <button type="button" className="act" aria-label={`${i + 1}번째 키워드 빼기`} onClick={() => setVocItems(prev => prev.filter((_, k) => k !== i))}>빼기</button>
-              </div>
-            ))}
-            <button type="button" className="act" onClick={() => setVocItems(prev => [...prev, { band: vocBands[0], sentiment: 'good', keyword: '' }])}>키워드 추가</button>
-          </div>
         )}
 
         {error && <div className="ota-err" role="alert">{error}</div>}

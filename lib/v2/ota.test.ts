@@ -24,7 +24,6 @@ const base = (o: Partial<OtaProps> = {}): OtaProps => ({
   scoreDist: {},
   complaints: {},
   complaintMemos: {},
-  voc: {},
   reviewRate: {},
   snapshotDatesByChannel: {},
   scoreMaxByBranchOta: { 신설: { Agoda: 10, Airbnb: 5, Booking: 10 }, 동대문: { Agoda: 10 } },

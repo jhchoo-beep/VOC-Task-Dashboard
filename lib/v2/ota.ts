@@ -5,7 +5,7 @@
 //    · Δ = 반올림하지 않은 원값끼리 뺀 값 → lib/otaTrend.fillDeltas(buildTrendRows·rollupMonthly 안). 표시할 때만 자릿수를 줄인다
 //    · 목표 = ota_properties.okr_target 를 채널 척도로 → lib/weeklyReport.targetScoreOf (5점제 4.5, 10점제 9.0 폴백)
 //    · 주 간격 판정 → lib/otaDetail.isWeeklyGap (14일 간격 = 두 주치 델타라 한 주로 보지 않는다)
-//    · 작성률·분포·불만·VOC 원자료 조립 → lib/pageData.getOtaScoresProps (1000행 상한 페이징 포함)
+//    · 작성률·분포·불만 원자료 조립 → lib/pageData.getOtaScoresProps (1000행 상한 페이징 포함)
 // 아래 group* 은 1.0 화면(components/OtaScoresClient.tsx) 안에 있던 월 묶음을 옮긴 것이다(산식 동일).
 import { buildTrendRows, rollupMonthly, weekOfMonthLabel, monthLabel, INTEGRATED, type History, type TrendOtaEntry, type TrendRow } from '../otaTrend'
 import { isWeeklyGap } from '../otaDetail'
@@ -24,7 +24,6 @@ export type TimeMode = 'weekly' | 'monthly'
 export interface DistWeek { week: string; scores: number[]; avgScore?: number; granularity?: 'week' | 'month' }
 export interface ReviewRateWeek { week: string; reviewCount: number; checkoutCount: number; ratePct: number }
 export interface ComplaintWeek { week: string; room: number; bathroom: number }
-export interface VocRow { week_start: string; band: string; sentiment: string; keyword: string }
 
 /** getOtaScoresProps() 가 돌려주는 모양 그대로 */
 export interface OtaProps {
@@ -38,7 +37,6 @@ export interface OtaProps {
   scoreDist: Record<string, Record<string, DistWeek[]>>
   complaints: Record<string, Record<string, ComplaintWeek[]>>
   complaintMemos: Record<string, Record<string, string>>
-  voc: Record<string, Record<string, VocRow[]>>
   reviewRate: Record<string, Record<string, ReviewRateWeek[]>>
   scoreMaxByBranchOta: Record<string, Record<string, number>>
   branchOtaToId: Record<string, Record<string, number>>
@@ -217,5 +215,3 @@ export const OTA_SITE_ALIAS: Record<string, string[]> = {
 }
 export const siteAliases = (ota: string) => OTA_SITE_ALIAS[ota] ?? [ota]
 
-// 10점 척도 VOC 밴드 라벨은 기존 ota_voc 데이터와 맞춘다. 5점 척도는 1~5점 그대로(10점 환산 안 함)
-export const VOC_BANDS_10 = ['10점', '9점대', '8점대', '7점대', '6점대 이하']

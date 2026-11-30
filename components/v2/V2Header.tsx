@@ -3,13 +3,13 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
 
-// 2.0 메뉴. 순서 = 회의에서 보는 순서(홈 → 불편 지수 → 수행과제 → 근거 데이터 → 리포트).
+// 2.0 메뉴. 순서 = 회의에서 보는 순서(홈 → 리뷰 원문 → OTA 점수 → 불편 지수 → 수행과제 → 리포트 → 분석).
 const TABS: { href: string; label: string; match: (p: string) => boolean }[] = [
   { href: '/v2', label: '홈', match: p => p === '/v2' },
+  { href: '/v2/reviews', label: '리뷰 원문', match: p => p.startsWith('/v2/reviews') },
+  { href: '/v2/ota', label: 'OTA 점수', match: p => p.startsWith('/v2/ota') },
   { href: '/v2/discomfort', label: '불편 지수', match: p => p.startsWith('/v2/discomfort') },
   { href: '/v2/tasks', label: '수행과제', match: p => p.startsWith('/v2/tasks') },
-  { href: '/v2/ota', label: 'OTA 점수', match: p => p.startsWith('/v2/ota') },
-  { href: '/v2/reviews', label: '리뷰 원문', match: p => p.startsWith('/v2/reviews') },
   { href: '/v2/report', label: '리포트', match: p => p.startsWith('/v2/report') },
   { href: '/v2/trends', label: '분석', match: p => p.startsWith('/v2/trends') },
 ]
