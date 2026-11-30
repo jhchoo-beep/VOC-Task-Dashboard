@@ -1,3 +1,6 @@
 {
-  "regions": ["icn1"]
+  "regions": ["icn1"],
+  "crons": [
+    { "path": "/api/cron/wings-checkouts", "schedule": "0 19 * * 1" }
+  ]
 }
