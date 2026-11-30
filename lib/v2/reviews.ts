@@ -3,21 +3,14 @@
 //    raw_reviews 12,898행 중 최근 1000행만 보고 있었다) 1000행씩 이어 받고, id 로 정렬해 페이지가 겹치지 않게 한다.
 // 🔴 캐시하지 않는다: raw_reviews 는 수집 스크래퍼, reviews·voc_* 는 파싱·분석 배치가 DB 에 직접 쓴다(revalidate 호출 없음).
 import { supabase } from '../supabase'
+import { PAGE, fetchPages } from '../pagedFetch'
 import { uniqMonths, type Analysis, type LinkedTask, type NegStar, type RawRow, type ReviewRow } from './reviewsView'
 
-const PAGE = 1000
 type Res<T> = PromiseLike<{ data: T[] | null; error: { message: string } | null }>
 
-async function pageAll<T>(build: (from: number, to: number) => Res<T>): Promise<T[]> {
-  const out: T[] = []
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await build(from, from + PAGE - 1)
-    if (error) throw new Error(error.message)
-    out.push(...(data ?? []))
-    if (!data || data.length < PAGE) break
-  }
-  return out
-}
+// 달 하나·리뷰 id 100개 묶음처럼 1000행에 한참 못 미치는 조회는 한 페이지씩(빈 페이지를 미리 요청하지 않게),
+// 1000행을 넘을 수 있는 달 목록용 조회만 lib/pagedFetch 의 동시 요청을 쓴다.
+const pageAll = <T,>(build: (from: number, to: number) => Res<T>) => fetchPages<T>(build, { width: 1 })
 
 /** 한 열만 전부 읽기: 행 수를 먼저 세고 1000행 페이지를 한꺼번에 받는다(raw_reviews 13페이지를 차례로 받으면 느리다) */
 async function columnAll(table: 'reviews' | 'raw_reviews', col: string): Promise<string[]> {
@@ -50,25 +43,51 @@ export interface ReviewsData {
   error: string | null
 }
 
+const MONTH = /^\d{4}-\d{2}$/
+
+/** 리뷰가 있는 마지막 달(uniqMonths 와 같은 기준: YYYY-MM 형식만). 달 목록보다 먼저 달 데이터를 읽기 시작하려는 짐작용 */
+async function latestReviewMonth(): Promise<string | null> {
+  const { data, error } = await supabase.from('reviews').select('review_month')
+    .not('review_month', 'is', null).order('review_month', { ascending: false }).limit(20)
+  if (error) return null   // 짐작 실패는 달 목록으로 정한 달을 그때 읽으면 된다
+  return (data ?? []).map(r => r.review_month as string).find(m => MONTH.test(m)) ?? null
+}
+
+/** 달 하나의 리뷰·Raw·2.0 분석 읽기를 시작한다. 분석은 리뷰가 오자마자(Raw 를 기다리지 않고) 읽는다 */
+function loadMonth(month: string) {
+  const reviews = pageAll<ReviewRow>((a, b) => supabase.from('reviews').select(REVIEW_COLS).eq('review_month', month).order('id').range(a, b) as unknown as Res<ReviewRow>)
+    .then(rows => rows.map(r => ({ ...r, rating: numOrNull(r.rating) })))
+  const raws = pageAll<RawRow>((a, b) => supabase.from('raw_reviews').select(RAW_COLS).eq('review_month', month).order('id').range(a, b) as unknown as Res<RawRow>)
+    .then(rows => rows.map(r => ({ ...r, rating: numOrNull(r.rating) })))
+  const analysis = reviews.then(rs => getAnalysisOf(rs.map(r => r.id)))
+  // 짐작이 빗나가 버리는 경우에도 처리 안 된 거부(unhandled rejection)로 남지 않게 한다. 쓰는 쪽은 그대로 await 해서 오류를 받는다.
+  for (const p of [reviews, raws, analysis]) p.catch(() => {})
+  return { reviews, raws, analysis }
+}
+
 /** 달 하나의 리뷰·Raw 와 그 리뷰의 2.0 분석. month 가 목록에 없으면 리뷰가 있는 마지막 달 */
 export async function getReviewsData(want?: string): Promise<ReviewsData> {
   const empty: ReviewsData = { month: '', months: [], reviewMonths: [], rawMonths: [], reviews: [], raws: [], analysis: {}, stars: {}, tasks: {}, error: null }
   try {
-    const [revM, rawM] = await Promise.all([columnAll('reviews', 'review_month'), columnAll('raw_reviews', 'review_month')])
+    // 달 목록(리뷰·Raw 전 행의 달)을 다 읽은 뒤에야 달 데이터를 읽기 시작하면 왕복이 줄줄이 쌓인다.
+    // 그래서 열 달을 먼저 짐작해(주소의 달, 없으면 리뷰가 있는 마지막 달) 달 목록과 동시에 읽고,
+    // 달 목록으로 정한 달이 짐작과 다를 때만(목록에 없는 달을 주소에 넣은 경우 등) 그 달을 다시 읽는다.
+    // 어느 쪽이든 보여 주는 달과 값은 예전과 같다 — 순서만 겹쳤다.
+    const listsP = Promise.all([columnAll('reviews', 'review_month'), columnAll('raw_reviews', 'review_month')])
+    const tasksP = pageAll<{ id: string; title: string; task_month: string | null; status: string | null; linked_review_ids: string[] | null }>((a, b) =>
+      supabase.from('tasks').select('id,title,task_month,status,linked_review_ids').not('linked_review_ids', 'is', null).order('id').range(a, b))
+    for (const p of [listsP, tasksP]) p.catch(() => {})   // 짐작을 기다리는 사이 실패해도 아래 await 에서 받는다
+    const guess = want && MONTH.test(want) ? want : await latestReviewMonth()
+    let loaded = guess ? loadMonth(guess) : null
+
+    const [revM, rawM] = await listsP
     const reviewMonths = uniqMonths(revM), rawMonths = uniqMonths(rawM)
     const months = uniqMonths(reviewMonths, rawMonths)
     const month = want && months.includes(want) ? want : reviewMonths[0] ?? months[0] ?? ''
     if (!month) return { ...empty, error: null }
+    if (month !== guess || !loaded) loaded = loadMonth(month)
 
-    const [reviewRows, rawRows, taskRows] = await Promise.all([
-      pageAll<ReviewRow>((a, b) => supabase.from('reviews').select(REVIEW_COLS).eq('review_month', month).order('id').range(a, b) as unknown as Res<ReviewRow>),
-      pageAll<RawRow>((a, b) => supabase.from('raw_reviews').select(RAW_COLS).eq('review_month', month).order('id').range(a, b) as unknown as Res<RawRow>),
-      pageAll<{ id: string; title: string; task_month: string | null; status: string | null; linked_review_ids: string[] | null }>((a, b) =>
-        supabase.from('tasks').select('id,title,task_month,status,linked_review_ids').not('linked_review_ids', 'is', null).order('id').range(a, b)),
-    ])
-    const reviews = reviewRows.map(r => ({ ...r, rating: numOrNull(r.rating) }))
-    const raws = rawRows.map(r => ({ ...r, rating: numOrNull(r.rating) }))
-    const { analysis, stars } = await getAnalysisOf(reviews.map(r => r.id))
+    const [reviews, raws, { analysis, stars }, taskRows] = await Promise.all([loaded.reviews, loaded.raws, loaded.analysis, tasksP])
 
     const ids = new Set(reviews.map(r => r.id))
     const tasks: Record<string, LinkedTask[]> = {}

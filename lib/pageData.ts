@@ -1,4 +1,5 @@
 import { supabase, calcCLX } from '@/lib/supabase'
+import { fetchPages } from '@/lib/pagedFetch'
 import { distColumnsFor, isWeeklyGap, OTA_SITE_BY_NAME, rawMonthOrCollectedFilter } from '@/lib/otaDetail'
 import { buildWeeklyReport, listReportWeeks } from '@/lib/weeklyReport'
 import type {
@@ -40,23 +41,18 @@ import type { TriageRow } from '@/lib/weeklyTriage'
 // 여기에 더해 `tiebreak` 컬럼으로 항상 최종 정렬을 한 번 더 건다: 정렬 키가 week_start·
 // task_month처럼 동값이 대량으로 겹치는 컬럼이면 LIMIT/OFFSET마다 동값 구간의 순서가
 // 뒤바뀔 수 있고, 그러면 페이지 경계에서 행이 중복되거나 누락된다. PK로 순서를 확정한다.
-const PAGE = 1000
+// 페이지는 두 개씩 동시에 요청한다(lib/pagedFetch.ts) — 1000행을 넘는 표의 왕복을 줄이려는 것이고,
+// 이어 붙인 결과는 한 페이지씩 받을 때와 같다.
 async function fetchAllRows(
   table: string,
   columns: string,
   shape: (q: any) => any = q => q,
   tiebreak = 'id',
 ): Promise<any[]> {
-  const out: any[] = []
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await shape(supabase.from(table).select(columns))
-      .order(tiebreak, { ascending: true })
-      .range(from, from + PAGE - 1)
-    if (error) throw new Error(`${table} 조회 실패: ${error.message}`)
-    const rows = data ?? []
-    out.push(...rows)
-    if (rows.length < PAGE) return out
-  }
+  return fetchPages<any>(
+    (from, to) => shape(supabase.from(table).select(columns)).order(tiebreak, { ascending: true }).range(from, to),
+    { onError: m => new Error(`${table} 조회 실패: ${m}`) },
+  )
 }
 
 // ─── 점수 현황 (OTA Scores) ─────────────────────────────────

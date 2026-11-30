@@ -1,18 +1,9 @@
 // STAY VOC 2.0 — 서버 쪽 조회. 계산은 lib/v2/metrics.ts, 여기서는 읽기만 한다.
 // 🔴 PostgREST 는 한 응답에 1000행이 상한이라 1000행씩 이어 받고, PK로 정렬해 페이지가 겹치지 않게 한다.
+//    페이지는 두 개씩 동시에 받는다(lib/pagedFetch.ts). 결과는 한 페이지씩 받을 때와 같다.
 import { supabase } from '../supabase'
+import { fetchPages as pageAll } from '../pagedFetch'
 import type { Rev, Star } from './metrics'
-
-async function pageAll<T>(build: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>): Promise<T[]> {
-  const out: T[] = []
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await build(from, from + 999)
-    if (error) throw new Error(error.message)
-    out.push(...(data ?? []))
-    if (!data || data.length < 1000) break
-  }
-  return out
-}
 
 interface RevRow { review_id: string; branch: string; channel: string | null; review_date: string; week_label: string | null; score10: number | string | null; has_text: boolean | null; neg_count: number | null; pos_count: number | null }
 interface StarRow { id: string; review_id: string; branch: string; channel: string | null; star_date: string; galaxy: string | null; phenomenon: string; owner: string | null; quote: string | null }
@@ -55,12 +46,13 @@ export async function getV2Base(): Promise<V2Base> {
 
 export interface ReviewText { id: string; text: string; original: string | null }
 
-/** 리뷰 원문(한국어 번역 우선). id 가 많으면 100개씩 나눠 읽는다(GET 주소 길이) */
+/** 리뷰 원문(한국어 번역 우선). id 가 많으면 100개씩 나눠 읽는다(GET 주소 길이). 나눈 묶음은 동시에 요청한다 */
 export async function getReviewTexts(ids: string[]): Promise<Record<string, ReviewText>> {
   const out: Record<string, ReviewText> = {}
-  for (let i = 0; i < ids.length; i += 100) {
-    const chunk = ids.slice(i, i + 100)
-    const { data, error } = await supabase.from('reviews').select('id,content,content_ko').in('id', chunk)
+  const chunks: string[][] = []
+  for (let i = 0; i < ids.length; i += 100) chunks.push(ids.slice(i, i + 100))
+  const results = await Promise.all(chunks.map(chunk => supabase.from('reviews').select('id,content,content_ko').in('id', chunk)))
+  for (const { data, error } of results) {
     if (error) { console.error('리뷰 원문 조회 실패', error.message); continue }
     for (const r of data ?? []) {
       const ko = (r.content_ko as string | null)?.trim()
