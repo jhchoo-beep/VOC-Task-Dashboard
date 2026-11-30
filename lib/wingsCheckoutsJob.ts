@@ -23,7 +23,7 @@ export interface ComputeResult { intervals: IntervalResult[]; outside: BranchOut
 
 /**
  * partnerMode
- *   'arrival' (기본) — 연박 '다음 조각' 후보 = 구간 안에 입실한 CI·CO·CH 행. 한 주씩 끊어 셀 때 주 끝에서
+ *   'arrival' (기본) — 연박 '다음 조각' 후보 = 구간 안에 입실한 CI·CO 행(조회는 CH 도 받지만 짝 후보에서는 뺀다 — CH 의미가 정본에 없어 원본과 같은 쪽으로 둔다). 한 주씩 끊어 셀 때 주 끝에서
  *                       다음 조각이 이미 퇴실(CO)한 경우도 잡는다.
  *   'legacy'          — 원본 wings_checkouts.py 와 똑같이: 끝날짜 기준 45일 안에 입실한 CI 행만. 원본 대조용.
  */
@@ -116,13 +116,23 @@ export function planFromResult(res: ComputeResult, existing: ExistingCheckout[])
   return planCheckoutWrites(res.intervals.map(r => ({ property_id: r.propertyId, week_start: r.weekStart, checkout_count: r.checkouts })), existing)
 }
 
-/** insert·update 행만 source='wings' 로 쓴다. keep-manual·same 은 건드리지 않는다. */
+/** insert·update 행만 source='wings' 로 쓴다. keep-manual·same 은 건드리지 않는다.
+ *  🔴 계획을 세운 뒤 쓰기 전 사이에 누가 손으로 같은 주를 넣어도 덮지 않도록 쓰는 쪽에서 다시 거른다:
+ *     새 행 = 충돌하면 건너뛰는 insert / 갱신 = source='wings' 인 행만 update. */
 export async function applyPlan(db: SupabaseClient, plan: CheckoutPlanRow[]): Promise<number> {
-  const rows = plan.filter(p => p.action === 'insert' || p.action === 'update')
-    .map(p => ({ property_id: p.property_id, week_start: p.week_start, checkout_count: p.checkout_count, source: 'wings', updated_at: new Date().toISOString() }))
-  for (let i = 0; i < rows.length; i += 500) {
-    const { error } = await db.from('ota_channel_checkouts').upsert(rows.slice(i, i + 500), { onConflict: 'property_id,week_start' })
+  const now = new Date().toISOString()
+  const toRow = (p: CheckoutPlanRow) => ({ property_id: p.property_id, week_start: p.week_start, checkout_count: p.checkout_count, source: 'wings', updated_at: now })
+  const inserts = plan.filter(p => p.action === 'insert').map(toRow)
+  const updates = plan.filter(p => p.action === 'update')
+  for (let i = 0; i < inserts.length; i += 500) {
+    const { error } = await db.from('ota_channel_checkouts').upsert(inserts.slice(i, i + 500), { onConflict: 'property_id,week_start', ignoreDuplicates: true })
     if (error) throw new Error(`ota_channel_checkouts 쓰기 실패: ${error.message}`)
   }
-  return rows.length
+  for (const u of updates) {
+    const { error } = await db.from('ota_channel_checkouts')
+      .update({ checkout_count: u.checkout_count, updated_at: now })
+      .eq('property_id', u.property_id).eq('week_start', u.week_start).eq('source', 'wings')
+    if (error) throw new Error(`ota_channel_checkouts 갱신 실패: ${error.message}`)
+  }
+  return inserts.length + updates.length
 }

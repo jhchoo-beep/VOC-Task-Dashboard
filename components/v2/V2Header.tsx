@@ -1,6 +1,7 @@
 'use client'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useSearchParams } from 'next/navigation'
+import { toEmbedHref } from './EmbedLinks'
 import { useEffect, useState } from 'react'
 
 // 2.0 메뉴. 순서 = 회의에서 보는 순서(홈 → 리뷰 원문 → OTA 점수 → 불편 지수 → 수행과제 → 리포트 → 분석).
@@ -20,6 +21,10 @@ export default function V2Header() {
   const raw = usePathname() ?? '/v2'
   const embed = raw.startsWith('/embed/')
   const path = embed ? raw.slice('/embed'.length) : raw   // 임베드도 같은 탭이 켜지게
+  const key = useSearchParams()?.get('key') ?? ''
+  // 임베드는 처음부터 임베드 주소로 건다(로그인 화면으로 튕기지 않게).
+  // 단 미리 받기는 끈다 — next/link 미리 받기 요청은 ?key= 를 빼고 보내서 미들웨어가 403으로 막는다(콘솔 오류만 쌓임).
+  const hrefOf = (h: string) => (embed && key ? toEmbedHref(h, key) ?? h : h)
   const [theme, setTheme] = useState<Theme>('dark')
 
   useEffect(() => {
@@ -35,10 +40,10 @@ export default function V2Header() {
 
   return (
     <header className="v2-header">
-      <Link href="/v2" className="v2-brand">STAY VOC<small>2.0</small></Link>
+      <Link href={hrefOf('/v2')} prefetch={embed ? false : undefined} className="v2-brand">STAY VOC<small>2.0</small></Link>
       <nav className="v2-nav" aria-label="2.0 메뉴">
         {TABS.map(t => (
-          <Link key={t.href} href={t.href} className={`tab${t.match(path) ? ' on' : ''}`} aria-current={t.match(path) ? 'page' : undefined}>
+          <Link key={t.href} href={hrefOf(t.href)} prefetch={embed ? false : undefined} className={`tab${t.match(path) ? ' on' : ''}`} aria-current={t.match(path) ? 'page' : undefined}>
             {t.label}
           </Link>
         ))}

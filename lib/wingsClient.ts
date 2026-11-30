@@ -85,7 +85,9 @@ export async function openWingsSession(branch: WingsBranchKey, creds: WingsCreds
       loggedIn = true; url = `${PMS}/pms/samlsso.do${clientIp ? `?clientIp=${clientIp}` : ''}`; method = 'GET'; body = null; continue
     }
     const f = parseForm(html)
-    if (f && f.action && Object.keys(f.inputs).length) { url = abs(url, f.action); method = f.method; body = new URLSearchParams(f.inputs).toString(); continue }
+    // 🔴 자동 제출은 SAML 중계 폼만 — 비밀번호 강제 변경·중복 로그인 끊기·공지 확인 같은 확인 폼은 누르지 않는다(조회 전용)
+    const isSaml = f && ('SAMLResponse' in f.inputs || 'SAMLRequest' in f.inputs || /samlsso|saml/i.test(f.action))
+    if (f && isSaml && f.action && Object.keys(f.inputs).length) { url = abs(url, f.action); method = f.method; body = new URLSearchParams(f.inputs).toString(); continue }
     break
   }
   if (!loggedIn) throw new Error(`wings: ${b.name} 로그인 화면에 도달하지 못함`)

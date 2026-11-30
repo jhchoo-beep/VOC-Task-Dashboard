@@ -66,6 +66,11 @@ export default function TasksConsole(p: Props) {
   // 트리거 묶음은 처음에 모두 접는다. 딥링크(?id=)로 들어오면 그 과제가 속한 트리거만 펼친다.
   // 펼침은 트리거 원문(묶음 키) 하나당 하나 — 묶음마다 독립이다
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set(triggersToOpen(p.tasks, p.initialSel)))
+  // 같은 달 안에서 다른 과제 링크(?id=)로 옮겨 오면 다시 마운트되지 않으므로 그 트리거를 여기서 펼친다
+  useEffect(() => {
+    const open = triggersToOpen(p.tasks, p.initialSel)
+    if (open.length) setExpanded(prev => (open.every(t => prev.has(t)) ? prev : new Set([...prev, ...open])))
+  }, [p.tasks, p.initialSel])
   const [links, setLinks] = useState<Record<string, TriggerLink>>({})
   const [logs, setLogs] = useState<Record<string, TaskLog[]>>({})
   const [logsState, setLogsState] = useState<LogsState>('loading')
