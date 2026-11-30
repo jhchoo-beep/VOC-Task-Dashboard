@@ -132,9 +132,6 @@ export default function OtaInputModal({ branch, ota, propertyId, scoreMax, mode,
             <input className="ota-in num" type="number" min="0" value={checkouts} onChange={e => setCheckouts(e.target.value)} />
           </label>
         )}
-        {mode === 'checkouts' && !noCheckoutDate && (
-          <div className="ota-note" style={{ margin: '-6px 0 14px', fontSize: 12, color: 'var(--text-3)' }}>매주 화요일 Wings에서 자동으로 채워진다. 여기서 넣은 값이 자동 값보다 우선한다.</div>
-        )}
 
         {mode === 'score-dist' && (
           <div className="ota-grid3">
