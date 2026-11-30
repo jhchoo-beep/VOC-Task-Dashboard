@@ -49,10 +49,11 @@ describe('거르기·정렬', () => {
     expect(filterReviews(rows, { ...f, q: '시끄' }).map(r => r.id)).toEqual(['a'])
     expect(filterReviews(rows, { ...f, q: '샤워기' }, new Map([['c', ['샤워기 수압 약함']]])).map(r => r.id)).toEqual(['c'])
   })
-  it('정렬 방향과 Severity 순서', () => {
+  it('정렬 방향과 불편 건수 순서', () => {
     expect(sortReviews(rows, 'score', 'asc').map(r => r.id)).toEqual(['c', 'a', 'b'])
     expect(sortReviews(rows, 'score', 'desc').map(r => r.id)).toEqual(['b', 'a', 'c'])
-    expect(sortReviews(rows, 'severity', 'asc').map(r => r.id)).toEqual(['c', 'a', 'b'])
+    // 불편 많은 순. 분석 전 리뷰(b)는 불편 0건(a)보다 뒤
+    expect(sortReviews(rows, 'discomfort', 'desc', new Map([['a', 0], ['c', 3]])).map(r => r.id)).toEqual(['c', 'a', 'b'])
   })
   it('Raw 는 수집일 최근 순이 기본', () => {
     const rs = [raw({ id: '1', created_at: '2026-11-01T00:00:00Z' }), raw({ id: '2', created_at: '2026-11-03T00:00:00Z', branch: '고성' })]

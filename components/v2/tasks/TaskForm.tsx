@@ -4,9 +4,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { formatMonth, generateMonthOptions } from '@/lib/utils'
 import { BRANCHES } from '@/lib/v2/metrics'
-import { CATEGORIES, SEVERITIES, TRIGGER_PRESETS, type Task } from '@/lib/v2/tasks'
+import { CATEGORIES, TRIGGER_PRESETS, type Task } from '@/lib/v2/tasks'
 import { SearchIcon } from '../parts'
-import { SevPill } from './bits'
 
 interface Props {
   task: Task | null
@@ -88,7 +87,7 @@ export default function TaskForm({ task, initialBranch, initialTitle, currentMon
         </div>
 
         <div className="tk-modal-b">
-          <div className="tk-grid3">
+          <div className="tk-grid2">
             <Field label="수행 월">
               <select className="tk-in" value={form.task_month} onChange={e => set('task_month', e.target.value)}>
                 {allMonths.map(m => <option key={m} value={m}>{formatMonth(m)}</option>)}
@@ -98,11 +97,6 @@ export default function TaskForm({ task, initialBranch, initialTitle, currentMon
               <select className={`tk-in${form.branch ? '' : ' tk-unset'}`} value={form.branch} onChange={e => set('branch', e.target.value)}>
                 {!form.branch && <option value="" disabled>지점 선택</option>}
                 {BRANCHES.map(b => <option key={b} value={b}>{b}</option>)}
-              </select>
-            </Field>
-            <Field label="심각도">
-              <select className="tk-in" value={form.severity} onChange={e => set('severity', e.target.value)}>
-                {SEVERITIES.map(s => <option key={s} value={s}>{s}</option>)}
               </select>
             </Field>
           </div>
@@ -281,7 +275,6 @@ function ReviewPicker({ onClose, onPick }: { onClose: () => void; onPick: (r: Pi
               <span className="li-meta">
                 {r.rating != null && <span className={`score num${r.rating < 9 ? ' low' : ''}`}>{r.rating}</span>}
                 <span className="tk-ell">{r.branch} · {r.ota_site}{r.review_month ? ` · ${formatMonth(r.review_month)}` : ''}</span>
-                <span className="r"><SevPill severity={r.severity} /></span>
               </span>
               <span className="li-t sm tk-clamp2">{r.content_ko ?? r.content}</span>
               {r.content && r.content_ko && r.content !== r.content_ko && <span className="tk-row-sub tk-ell">{r.content}</span>}

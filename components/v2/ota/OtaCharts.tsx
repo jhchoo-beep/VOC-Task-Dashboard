@@ -227,7 +227,6 @@ function DrillPanel({ target, digits, scale, goal, onClose }: { target: Drill; d
                   <div className="rv-meta">
                     <span className={`score num${shownRating(r.rating) < (five ? goal : 9) ? ' low' : ''}`}>{shownRating(r.rating).toFixed(1)}</span>
                     <span>{r.ota_site}</span>
-                    {r.severity && <span className={`pill${r.severity === 'Critical' || r.severity === 'High' ? ' warn' : ''}`}>{r.severity}</span>}
                     {(r.categories ?? []).map(c => <span key={c} className="pill">{c}</span>)}
                   </div>
                   <div className="rv-text" style={{ color: 'var(--ink)' }}>{r.content_ko || r.content || '글 없음'}</div>

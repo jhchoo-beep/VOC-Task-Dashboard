@@ -65,7 +65,6 @@ export function ReviewModal({ review, currentMonth, defaultBranch, onClose, onSa
 
   const ok = !!form.ota_site.trim() && !!form.rating && !!form.content.trim()
   const seg = form.rating ? autoSegment(form.rating) : '–'
-  const sev = form.rating ? autoSeverity(form.rating, form.churn_triggers) : '–'
 
   const save = async () => {
     if (!ok) return
@@ -109,7 +108,6 @@ export function ReviewModal({ review, currentMonth, defaultBranch, onClose, onSa
       </div>
       <div className="rvw-auto" aria-live="polite">
         <div><span className="k">이용객 세그먼트</span><b>{seg}</b></div>
-        <div><span className="k">Severity</span><b>{sev}</b></div>
       </div>
       <Field label="리뷰 내용">
         <textarea className="rvw-input" rows={5} value={form.content} onChange={e => set('content', e.target.value)} />

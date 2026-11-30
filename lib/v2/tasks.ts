@@ -40,7 +40,6 @@ export interface TaskLog {
   created_at: string
 }
 
-const SEV_ORDER: Record<string, number> = { Critical: 0, High: 1, Medium: 2, Low: 3 }
 const STATUS_ORDER: Record<string, number> = { 진행중: 0, 시작전: 1, 완료: 2, 보류: 3 }
 
 export const triggersOf = (t: Pick<Task, 'churn_trigger'>): string[] =>
@@ -48,10 +47,10 @@ export const triggersOf = (t: Pick<Task, 'churn_trigger'>): string[] =>
 export const categoriesOf = (t: Pick<Task, 'category'>): string[] =>
   Array.isArray(t.category) ? t.category.filter(Boolean) : []
 
-/** 1.0 목록 순서: 심각도 → priority_score 큰 순 */
-export function sortTasks<T extends Pick<Task, 'severity' | 'priority_score'>>(tasks: T[]): T[] {
-  return [...tasks].sort((a, b) =>
-    (SEV_ORDER[a.severity ?? ''] ?? 99) - (SEV_ORDER[b.severity ?? ''] ?? 99) || (b.priority_score ?? 0) - (a.priority_score ?? 0))
+/** 2.0 목록 순서: 최근 등록 순(2.0 은 심각도를 쓰지 않는다) */
+const newest = (a: { created_at?: string | null }, b: { created_at?: string | null }) => (b.created_at ?? '').localeCompare(a.created_at ?? '')
+export function sortTasks<T extends Pick<Task, 'created_at'>>(tasks: T[]): T[] {
+  return [...tasks].sort(newest)
 }
 
 /** 지점·상태·검색어로 거른다. 검색은 제목, 문제 정의, 해결 방안, 담당, 트리거, 카테고리, 관련 리뷰 */
@@ -81,7 +80,7 @@ export interface TriggerGroup<T> { trigger: string; tasks: T[] }
 
 /**
  * 변심 트리거별 묶음(1.0 규칙). 한 과제가 트리거 N개에 속하면 N묶음에 다 들어간다.
- * 묶음 안: 진행중 → 시작전 → 완료 → 보류, 같으면 심각도.
+ * 묶음 안: 진행중 → 시작전 → 완료 → 보류, 같으면 최근 등록 순.
  * 묶음 순서: 미분류는 맨 끝, 전부 보류인 묶음은 뒤로, 진행중 많은 순, 안 끝난 과제 많은 순.
  */
 export function groupByTrigger<T extends Task>(tasks: T[]): TriggerGroup<T>[] {
@@ -91,7 +90,7 @@ export function groupByTrigger<T extends Task>(tasks: T[]): TriggerGroup<T>[] {
     for (const t of ts.length ? ts : [UNCLASSIFIED]) map.set(t, [...(map.get(t) ?? []), task])
   }
   const inner = (xs: T[]) => [...xs].sort((a, b) =>
-    (STATUS_ORDER[a.status] ?? 99) - (STATUS_ORDER[b.status] ?? 99) || (SEV_ORDER[a.severity ?? ''] ?? 99) - (SEV_ORDER[b.severity ?? ''] ?? 99))
+    (STATUS_ORDER[a.status] ?? 99) - (STATUS_ORDER[b.status] ?? 99) || newest(a, b))
   const allHold = (xs: T[]) => xs.every(t => t.status === '보류')
   const n = (xs: T[], f: (t: T) => boolean) => xs.filter(f).length
   return [...map.entries()]

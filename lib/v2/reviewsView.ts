@@ -64,7 +64,6 @@ export interface LinkedTask { id: string; title: string; task_month: string | nu
 export const SEVERITIES = ['Critical', 'High', 'Medium', 'Low'] as const
 export const CATS = ['청결', '소음', '시설', '직원서비스', '체크인/체크아웃', '위치/접근성', '어메니티', '가격', '보안', '기타'] as const
 export const TRIGGERS = ['청결 Critical', '복합이슈', '서비스 실패', '가격 불일치'] as const
-const SEV_ORDER: Record<string, number> = { Critical: 0, High: 1, Medium: 2, Low: 3 }
 
 /** 이용객 세그먼트 자동 계산(1.0 autoSegment 그대로) */
 export function autoSegment(rating: number | string): string {
@@ -99,11 +98,11 @@ export function reviewText(r: Pick<ReviewRow, 'content' | 'content_ko'>): { text
 export const hasTranslation = (r: Pick<ReviewRow, 'content_ko'>) => trim(r.content_ko) !== ''
 
 export type ScoreBand = 'all' | 'lt9' | 'ge9'
-export type ReviewSort = 'score' | 'severity' | 'branch' | 'channel'
+export type ReviewSort = 'score' | 'discomfort' | 'branch' | 'channel'
 export type RawSort = 'collected' | 'score'
 export type Dir = 'asc' | 'desc'
 
-export interface ReviewFilter { branch: Scope; channel: string; severity: string; score: ScoreBand; q: string }
+export interface ReviewFilter { branch: Scope; channel: string; score: ScoreBand; q: string }
 export interface RawFilter { branch: Scope; channel: string; q: string }
 
 const hit = (ql: string, ...parts: (string | null | undefined)[]) => !ql || parts.some(p => (p ?? '').toLowerCase().includes(ql))
@@ -114,7 +113,6 @@ export function filterReviews(rows: ReviewRow[], f: ReviewFilter, phenomena?: Ma
   return rows.filter(r => {
     if (f.branch !== ALL && r.branch !== f.branch) return false
     if (f.channel && r.ota_site !== f.channel) return false
-    if (f.severity && r.severity !== f.severity) return false
     if (f.score === 'lt9' && !(r.rating != null && r.rating < LOW_SCORE)) return false
     if (f.score === 'ge9' && !(r.rating != null && r.rating >= LOW_SCORE)) return false
     return hit(ql, r.content, r.content_ko, r.ota_site, r.branch, (r.categories ?? []).join(' '), (r.churn_triggers ?? []).join(' '), (phenomena?.get(r.id) ?? []).join(' '))
@@ -132,11 +130,12 @@ export function filterRaw(rows: RawRow[], f: RawFilter): RawRow[] {
 
 const cmp = (a: string | number, b: string | number) => (a < b ? -1 : a > b ? 1 : 0)
 
-/** 1.0 과 같은 정렬 축(지점, OTA, 평점, Severity). 같은 값이면 등록 순으로 고정 */
-export function sortReviews(rows: ReviewRow[], by: ReviewSort, dir: Dir): ReviewRow[] {
+/** 정렬 축 = 점수·불편 건수·지점·채널. 같은 값이면 등록 순으로 고정.
+ *  negCount = 리뷰 id → 2.0 불편 건수. 분석 전 리뷰는 -1 로 두어 불편 0건 리뷰와 섞이지 않게 한다 */
+export function sortReviews(rows: ReviewRow[], by: ReviewSort, dir: Dir, negCount?: Map<string, number>): ReviewRow[] {
   const key = (r: ReviewRow): string | number =>
     by === 'score' ? r.rating ?? 0
-      : by === 'severity' ? SEV_ORDER[r.severity ?? ''] ?? 99
+      : by === 'discomfort' ? negCount?.get(r.id) ?? -1
         : by === 'branch' ? r.branch ?? '' : r.ota_site ?? ''
   const s = dir === 'asc' ? 1 : -1
   return [...rows].sort((a, b) => s * cmp(key(a), key(b)) || cmp(a.created_at ?? '', b.created_at ?? '') || cmp(a.id, b.id))

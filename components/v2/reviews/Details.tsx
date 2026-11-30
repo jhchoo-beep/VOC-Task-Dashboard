@@ -37,7 +37,6 @@ export function ReviewDetail({ r, tasks, taskHref, readOnly, busy, onEdit, onDel
       <div className="detail-meta">
         <span>{r.ota_site} · {r.branch} · {ym(r.review_month)}</span>
         <span className="r rvw-pills">
-          {r.severity && <span className="pill">{r.severity}</span>}
           {r.customer_segment && <span className="pill">{r.customer_segment}</span>}
           {r.status && <span className="pill">{r.status}</span>}
         </span>

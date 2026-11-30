@@ -9,7 +9,7 @@ import {
   LOG_KINDS, categoriesOf, editorKey, linkLogContent, logContent, logLines, parseLog,
   type LogKind, type Task, type TaskLog,
 } from '@/lib/v2/tasks'
-import { SevPill, StatusPill, stamp } from './bits'
+import { StatusPill, stamp } from './bits'
 import type { LogsState } from './TasksConsole'
 
 export interface Draft {
@@ -40,7 +40,6 @@ export default function TaskDetail({ task, logs, logsState, draft, onDraft, auth
   return (
     <>
       <div className="detail-meta">
-        <SevPill severity={task.severity} />
         <span>{task.branch}{task.task_month ? ` · ${formatMonth(task.task_month)}` : ''}</span>
         {cats.map(c => <span key={c} className="pill">{c}</span>)}
         <span className="r"><StatusPill status={task.status} /></span>

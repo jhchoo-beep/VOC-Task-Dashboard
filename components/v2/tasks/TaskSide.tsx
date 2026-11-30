@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useState } from 'react'
 import { formatMonth } from '@/lib/utils'
 import { TASK_STATUSES, UNCLASSIFIED, categoriesOf, triggerLabel, triggersOf, type Task, type TriggerNames } from '@/lib/v2/tasks'
-import { SevPill, StatusPill } from './bits'
+import { StatusPill } from './bits'
 
 export interface TriggerLink { url: string; label: string | null }
 
@@ -54,7 +54,6 @@ export default function TaskSide({ task, embed, updating, onStatus, onEdit, onDe
           <dt>기한</dt><dd>{task.due_date ? <span className="num">{task.due_date}</span> : <span className="dim">없음</span>}</dd>
           <dt>지점</dt><dd>{task.branch || <span className="dim">없음</span>}</dd>
           <dt>월</dt><dd>{task.task_month ? formatMonth(task.task_month) : <span className="dim">없음</span>}</dd>
-          <dt>심각도</dt><dd>{task.severity ? <SevPill severity={task.severity} /> : <span className="dim">없음</span>}</dd>
           <dt>카테고리</dt><dd>{cats.length ? cats.join(', ') : <span className="dim">없음</span>}</dd>
         </dl>
       </div>

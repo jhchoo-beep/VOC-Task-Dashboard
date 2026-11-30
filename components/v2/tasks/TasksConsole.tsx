@@ -13,7 +13,7 @@ import {
   type Task, type TaskLog, type TriggerNames,
 } from '@/lib/v2/tasks'
 import { SearchIcon, mLabel } from '../parts'
-import { Chevron, SevPill, StatusPill, mdOf } from './bits'
+import { Chevron, StatusPill, mdOf } from './bits'
 import TaskDetail, { EMPTY_DRAFT, type Draft } from './TaskDetail'
 import TaskSide, { type TriggerLink } from './TaskSide'
 import TaskForm from './TaskForm'
@@ -225,7 +225,6 @@ export default function TasksConsole(p: Props) {
       <button key={t.id} type="button" data-task={t.id} className={`li tk-row${sub ? ' sub' : ''}${cur?.id === t.id ? ' on' : ''}`}
         aria-current={cur?.id === t.id ? 'true' : undefined} onClick={() => pick(t.id)}>
         <span className="li-meta">
-          <SevPill severity={t.severity} />
           <span className="tk-ell">{t.branch} · {t.assignee || '담당 미정'}{t.due_date ? <> · 기한 <span className="num">{mdOf(t.due_date)}</span></> : null}</span>
           <span className="r"><StatusPill status={t.status} /></span>
         </span>

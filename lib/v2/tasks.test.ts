@@ -29,12 +29,12 @@ describe('groupByTrigger', () => {
     ])
     expect(g.map(x => x.trigger)).toEqual(['진행', '열림', '끝남', '보류만', '미분류'])
   })
-  it('묶음 안: 진행중 → 시작전 → 완료 → 보류, 같으면 심각도', () => {
+  it('묶음 안: 진행중 → 시작전 → 완료 → 보류, 같으면 최근 등록 순', () => {
     const g = groupByTrigger([
       task('done', { churn_trigger: ['x'], status: '완료' }),
       task('hold', { churn_trigger: ['x'], status: '보류' }),
-      task('todoLow', { churn_trigger: ['x'], status: '시작전', severity: 'Low' }),
-      task('todoCrit', { churn_trigger: ['x'], status: '시작전', severity: 'Critical' }),
+      task('todoLow', { churn_trigger: ['x'], status: '시작전', created_at: '2026-10-01T00:00:00Z' }),
+      task('todoCrit', { churn_trigger: ['x'], status: '시작전', created_at: '2026-10-05T00:00:00Z' }),
       task('doing', { churn_trigger: ['x'], status: '진행중' }),
     ])
     expect(g[0].tasks.map(t => t.id)).toEqual(['doing', 'todoCrit', 'todoLow', 'done', 'hold'])
@@ -42,8 +42,8 @@ describe('groupByTrigger', () => {
 })
 
 describe('정렬·거르기·세기', () => {
-  it('목록은 심각도 → priority_score 큰 순', () => {
-    const s = sortTasks([task('a', { severity: 'Low' }), task('b', { severity: 'Critical', priority_score: 1 }), task('c', { severity: 'Critical', priority_score: 5 })])
+  it('목록은 최근 등록 순', () => {
+    const s = sortTasks([task('a', { created_at: '2026-10-01T00:00:00Z' }), task('b', { created_at: '2026-10-02T00:00:00Z' }), task('c', { created_at: '2026-10-03T00:00:00Z' })])
     expect(s.map(t => t.id)).toEqual(['c', 'b', 'a'])
   })
   it('지점·상태·검색어(제목, 담당, 트리거, 카테고리 등)로 거른다', () => {

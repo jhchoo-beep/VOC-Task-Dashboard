@@ -8,7 +8,7 @@ import '@/app/v2/reviews/reviews.css'
 import { ALL, BRANCHES, type Scope } from '@/lib/v2/metrics'
 import type { ReviewsData } from '@/lib/v2/reviews'
 import {
-  SEVERITIES, discomfortHref, filterRaw, kstDay, filterReviews, hasTranslation, rawKpis, reviewKpis, reviewText, reviewsCsv, sortRaw, sortReviews,
+  discomfortHref, filterRaw, kstDay, filterReviews, hasTranslation, rawKpis, reviewKpis, reviewText, reviewsCsv, sortRaw, sortReviews,
   type Dir, type RawRow, type RawSort, type ReviewRow, type ReviewSort, type ScoreBand,
 } from '@/lib/v2/reviewsView'
 import { SearchIcon, f1, f2, mLabel, md } from '../parts'
@@ -28,7 +28,7 @@ interface Props {
 }
 
 const STEP = 60   // 목록은 한 번에 이만큼만 그린다(달 하나 200~300건, 더 보기로 늘린다)
-const REVIEW_SORTS: { v: ReviewSort; l: string }[] = [{ v: 'score', l: '점수' }, { v: 'severity', l: 'Severity' }, { v: 'branch', l: '지점' }, { v: 'channel', l: '채널' }]
+const REVIEW_SORTS: { v: ReviewSort; l: string }[] = [{ v: 'score', l: '점수' }, { v: 'discomfort', l: '불편 건수' }, { v: 'branch', l: '지점' }, { v: 'channel', l: '채널' }]
 const RAW_SORTS: { v: RawSort; l: string }[] = [{ v: 'collected', l: '수집일' }, { v: 'score', l: '점수' }]
 const pct = (a: number, n: number) => (n ? Math.round(a / n * 100) : 0)
 
@@ -45,7 +45,6 @@ export default function ReviewsConsole({ data, initialBranch, initialTab, initia
   const [q, setQ] = useState('')
   const [revChannel, setRevChannel] = useState('')
   const [rawChannel, setRawChannel] = useState('')
-  const [severity, setSeverity] = useState('')
   const [score, setScore] = useState<ScoreBand>('all')
   const [revSort, setRevSort] = useState<{ by: ReviewSort; dir: Dir }>({ by: 'score', dir: 'asc' })
   const [rawSort, setRawSort] = useState<{ by: RawSort; dir: Dir }>({ by: 'collected', dir: 'desc' })
@@ -78,15 +77,20 @@ export default function ReviewsConsole({ data, initialBranch, initialTab, initia
   const revChannels = useMemo(() => [...new Set(data.reviews.map(r => r.ota_site).filter((x): x is string => !!x))].sort((a, b) => a.localeCompare(b, 'ko')), [data.reviews])
   const rawChannels = useMemo(() => [...new Set(data.raws.map(r => r.ota_site).filter((x): x is string => !!x))].sort((a, b) => a.localeCompare(b, 'ko')), [data.raws])
 
-  const listRev = useMemo(() => sortReviews(filterReviews(data.reviews, { branch, channel: revChannel, severity, score, q }, phenomena), revSort.by, revSort.dir),
-    [data.reviews, branch, revChannel, severity, score, q, phenomena, revSort])
+  const negCount = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const id of Object.keys(data.analysis)) m.set(id, data.stars[id]?.length ?? 0)
+    return m
+  }, [data.analysis, data.stars])
+  const listRev = useMemo(() => sortReviews(filterReviews(data.reviews, { branch, channel: revChannel, score, q }, phenomena), revSort.by, revSort.dir, negCount),
+    [data.reviews, branch, revChannel, score, q, phenomena, revSort, negCount])
   const listRaw = useMemo(() => sortRaw(filterRaw(data.raws, { branch, channel: rawChannel, q }), rawSort.by, rawSort.dir),
     [data.raws, branch, rawChannel, q, rawSort])
   const branchRevN = useMemo(() => data.reviews.filter(r => branch === ALL || r.branch === branch).length, [data.reviews, branch])
   const branchRawN = useMemo(() => data.raws.filter(r => branch === ALL || r.branch === branch).length, [data.raws, branch])
 
   // 그리는 줄 수: 거르는 조건이 바뀌면 처음 STEP 줄로 돌아간다
-  const sig = [tab, branch, q, revChannel, rawChannel, severity, score, revSort.by, revSort.dir, rawSort.by, rawSort.dir].join('|')
+  const sig = [tab, branch, q, revChannel, rawChannel, score, revSort.by, revSort.dir, rawSort.by, rawSort.dir].join('|')
   // 주소로 고른 리뷰(?review=)가 첫 STEP 줄 밖이면 그 줄까지 그린다
   const [shown, setShown] = useState(() => ({ sig, n: Math.max(STEP, listRev.findIndex(r => r.id === initialReview) + 1) }))
   const limit = shown.sig === sig ? shown.n : STEP
@@ -222,11 +226,7 @@ export default function ReviewsConsole({ data, initialBranch, initialTab, initia
                   <option value="lt9">9점 미만</option>
                   <option value="ge9">9점 이상</option>
                 </select>
-                <select className="rvw-sel" aria-label="Severity" value={severity} onChange={e => setSeverity(e.target.value)}>
-                  <option value="">전체 Severity</option>
-                  {SEVERITIES.map(s => <option key={s} value={s}>{s}</option>)}
-                </select>
-                <select className="rvw-sel" aria-label="정렬" value={revSort.by} onChange={e => setRevSort(s => ({ ...s, by: e.target.value as ReviewSort }))}>
+                <select className="rvw-sel" aria-label="정렬" value={revSort.by} onChange={e => { const by = e.target.value as ReviewSort; setRevSort(s => ({ by, dir: by === 'discomfort' ? 'desc' : s.dir })) }}>
                   {REVIEW_SORTS.map(s => <option key={s.v} value={s.v}>{s.l} 순</option>)}
                 </select>
                 <button type="button" className="rvw-btn" onClick={() => setRevSort(s => ({ ...s, dir: s.dir === 'asc' ? 'desc' : 'asc' }))}>{revSort.dir === 'asc' ? '오름차순' : '내림차순'}</button>
@@ -262,7 +262,7 @@ export default function ReviewsConsole({ data, initialBranch, initialTab, initia
                 <button type="button" key={r.id} className={`li${curRev?.id === r.id ? ' on' : ''}`} onClick={() => pickReview(r.id)} aria-current={curRev?.id === r.id ? 'true' : undefined}>
                   <span className="li-meta">
                     <span className={`score num${r.rating != null && r.rating < 9 ? ' low' : ''}`}>{f1(r.rating)}</span>
-                    <span className="rvw-ell">{r.ota_site} · {r.branch}{r.severity ? ` · ${r.severity}` : ''}</span>
+                    <span className="rvw-ell">{r.ota_site} · {r.branch}</span>
                     <span className="r">
                       {!a ? <span className="dim">분석 전</span>
                         : a.neg > 0 ? <span className="tone-over">불편 <span className="num">{a.neg}</span></span>
