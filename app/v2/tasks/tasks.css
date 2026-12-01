@@ -162,3 +162,7 @@
   .v2 .tk-modal { max-height: calc(100vh - 20px); }
   .v2 .tk-author-in { width: 100%; }
 }
+
+/* 전체 지점 트리거 목록의 지점 소제목(스크롤해도 위에 붙어 있음) */
+.v2 .tk-sec { position: sticky; top: 0; z-index: 2; padding: 10px 16px 6px; font-size: 13px; font-weight: 800; color: var(--ink); background: var(--bg); border-bottom: 1px solid var(--line); }
+.v2 .tk-sec .num { margin-left: 4px; font-weight: 700; color: var(--dim); }

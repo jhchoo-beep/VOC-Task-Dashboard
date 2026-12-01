@@ -4,12 +4,12 @@
 //    고른 과제의 상세는 가운데 한 군데에서만(key=과제 id) 그린다. 진행 사항·입력 중인 글은 과제 id 를 키로 이 컴포넌트가 들고 있다.
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { formatMonth } from '@/lib/utils'
 import { ALL, BRANCHES, type Scope } from '@/lib/v2/metrics'
 import {
-  ALL_STATUS, TASK_STATUSES, countTasks, filterTasks, groupByTrigger, sortTasks, triggerLabel, triggersOf, triggersToOpen, UNCLASSIFIED,
+  ALL_STATUS, TASK_STATUSES, countTasks, filterTasks, groupByTrigger, sectionsByBranch, sortTasks, triggerLabel, triggersOf, triggersToOpen, UNCLASSIFIED,
   type Task, type TaskLog, type TriggerNames,
 } from '@/lib/v2/tasks'
 import { SearchIcon, mLabel } from '../parts'
@@ -93,7 +93,8 @@ export default function TasksConsole(p: Props) {
   const names = p.triggerNames
   const visible = useMemo(() => sortTasks(filterTasks(tasks, { branch, status, q, names })), [tasks, branch, status, q, names])
   const groups = useMemo(() => groupByTrigger(visible), [visible])
-  const first = view === 'trigger' ? groups[0]?.tasks[0] : visible[0]
+  const sections = useMemo(() => sectionsByBranch(groups), [groups])
+  const first = view === 'trigger' ? (branch === ALL ? sections[0]?.groups[0] : groups[0])?.tasks[0] : visible[0]
   const cur = visible.find(t => t.id === sel) ?? first ?? null
 
   // 진행 사항: 인증 API 대신 Supabase 직접 조회(anon, 공개 읽기) — 비로그인 임베드에서도 보이게(1.0 과 같은 방식)
@@ -237,6 +238,51 @@ export default function TasksConsole(p: Props) {
     )
   }
 
+  // 트리거 묶음 한 줄(전체 지점이면 지점 소제목 아래에 놓인다)
+  const grpEl = (g: (typeof groups)[number]) => {
+    const gi = groups.indexOf(g)
+    // 🔴 펼침 상태는 트리거 원문(g.trigger) 하나에만 묶는다. key 도 원문 — 순서(gi)로 잡으면 필터가 바뀔 때 다른 묶음으로 샌다
+    const open = expanded.has(g.trigger)
+    const c = countTasks(g.tasks)
+    const brs = [...new Set(g.tasks.map(t => t.branch).filter(Boolean))]
+    const link = links[g.trigger]
+    const lb = triggerLabel(g.trigger, names)
+    const hasCur = !open && !!cur && g.tasks.some(t => t.id === cur.id)
+    const bodyId = `tk-grp-${gi}`
+    const parts = (['진행중', '시작전', '보류'] as const).filter(s => c.byStatus[s] > 0)
+    return (
+      <div key={g.trigger} className={`tk-grp${open ? ' open' : ''}`}>
+        <div className={`tk-grp-h${hasCur ? ' has-cur' : ''}`}>
+          <button type="button" className="tk-grp-btn" aria-expanded={open} aria-controls={open ? bodyId : undefined}
+            title={lb.hasShort ? lb.full : undefined} onClick={() => toggleGroup(g.trigger)}>
+            <span className="tk-grp-top">
+              <span className="tk-chevbox"><Chevron open={open} /></span>
+              <span className={`tk-grp-t${g.trigger === UNCLASSIFIED ? ' dim' : ''}`}>{lb.short}</span>
+              <span className="tk-grp-n">과제 <span className="num">{g.tasks.length}</span></span>
+            </span>
+            <span className="li-meta tk-grp-meta">
+              <span className="tk-ell">
+                {brs.join(', ')}
+                {parts.map(s => <span key={s}> · <span className={`tk-grp-s s-${s}`}>{s} <span className="num">{c.byStatus[s]}</span></span></span>)}
+              </span>
+              <span className="r">완료 <span className="num">{c.done}/{c.total}</span></span>
+            </span>
+            <span className="tk-gbar" aria-hidden="true"><i className={c.pct === 100 ? 'full' : ''} style={{ width: `${c.pct ?? 0}%` }} /></span>
+          </button>
+          {link?.url && (
+            <a className="lnk tk-grp-link" href={link.url} target="_blank" rel="noopener noreferrer">{link.label || '참고'} ↗</a>
+          )}
+        </div>
+        {open && (
+          <div className="tk-grp-body" id={bodyId}>
+            {lb.hasShort && <div className="tk-grp-full">{lb.full}</div>}
+            {g.tasks.map(t => row(t, true))}
+          </div>
+        )}
+      </div>
+    )
+  }
+
   return (
     <main className="v2-console tk-console">
       <div className="v2-bar tk-bar">
@@ -299,48 +345,14 @@ export default function TasksConsole(p: Props) {
               <div className="empty">{p.tasks.length === 0 ? `${p.currentMonth ? formatMonth(p.currentMonth) : '이 달'} 수행과제 없음` : '조건에 맞는 수행과제 없음'}</div>
             )}
             {view === 'list' && visible.map(t => row(t))}
-            {view === 'trigger' && groups.map((g, gi) => {
-              // 🔴 펼침 상태는 트리거 원문(g.trigger) 하나에만 묶는다. key 도 원문 — 순서(gi)로 잡으면 필터가 바뀔 때 다른 묶음으로 샌다
-              const open = expanded.has(g.trigger)
-              const c = countTasks(g.tasks)
-              const brs = [...new Set(g.tasks.map(t => t.branch).filter(Boolean))]
-              const link = links[g.trigger]
-              const lb = triggerLabel(g.trigger, names)
-              const hasCur = !open && !!cur && g.tasks.some(t => t.id === cur.id)
-              const bodyId = `tk-grp-${gi}`
-              const parts = (['진행중', '시작전', '보류'] as const).filter(s => c.byStatus[s] > 0)
-              return (
-                <div key={g.trigger} className={`tk-grp${open ? ' open' : ''}`}>
-                  <div className={`tk-grp-h${hasCur ? ' has-cur' : ''}`}>
-                    <button type="button" className="tk-grp-btn" aria-expanded={open} aria-controls={open ? bodyId : undefined}
-                      title={lb.hasShort ? lb.full : undefined} onClick={() => toggleGroup(g.trigger)}>
-                      <span className="tk-grp-top">
-                        <span className="tk-chevbox"><Chevron open={open} /></span>
-                        <span className={`tk-grp-t${g.trigger === UNCLASSIFIED ? ' dim' : ''}`}>{lb.short}</span>
-                        <span className="tk-grp-n">과제 <span className="num">{g.tasks.length}</span></span>
-                      </span>
-                      <span className="li-meta tk-grp-meta">
-                        <span className="tk-ell">
-                          {brs.join(', ')}
-                          {parts.map(s => <span key={s}> · <span className={`tk-grp-s s-${s}`}>{s} <span className="num">{c.byStatus[s]}</span></span></span>)}
-                        </span>
-                        <span className="r">완료 <span className="num">{c.done}/{c.total}</span></span>
-                      </span>
-                      <span className="tk-gbar" aria-hidden="true"><i className={c.pct === 100 ? 'full' : ''} style={{ width: `${c.pct ?? 0}%` }} /></span>
-                    </button>
-                    {link?.url && (
-                      <a className="lnk tk-grp-link" href={link.url} target="_blank" rel="noopener noreferrer">{link.label || '참고'} ↗</a>
-                    )}
-                  </div>
-                  {open && (
-                    <div className="tk-grp-body" id={bodyId}>
-                      {lb.hasShort && <div className="tk-grp-full">{lb.full}</div>}
-                      {g.tasks.map(t => row(t, true))}
-                    </div>
-                  )}
-                </div>
-              )
-            })}
+            {view === 'trigger' && (branch === ALL
+              ? sections.map(sec => (
+                  <Fragment key={`sec-${sec.branch}`}>
+                    <div className="tk-sec">{sec.branch} <span className="num">{sec.groups.reduce((k, g) => k + g.tasks.length, 0)}</span></div>
+                    {sec.groups.map(grpEl)}
+                  </Fragment>
+                ))
+              : groups.map(grpEl))}
           </div>
         </section>
 

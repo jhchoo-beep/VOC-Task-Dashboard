@@ -49,8 +49,15 @@ export const categoriesOf = (t: Pick<Task, 'category'>): string[] =>
 
 /** 2.0 목록 순서: 최근 등록 순(2.0 은 심각도를 쓰지 않는다) */
 const newest = (a: { created_at?: string | null }, b: { created_at?: string | null }) => (b.created_at ?? '').localeCompare(a.created_at ?? '')
-export function sortTasks<T extends Pick<Task, 'created_at'>>(tasks: T[]): T[] {
-  return [...tasks].sort(newest)
+// 지점 순서(lib/v2/metrics BRANCHES 와 같음 — 이 파일은 상대 import 만 쓰므로 따로 둔다)
+const BRANCH_ORDER = ['신설', '동대문', '제주시티', '고성']
+const brIdx = (b: string | null | undefined) => { const i = BRANCH_ORDER.indexOf(b ?? ''); return i < 0 ? 99 : i }
+// priority_score = 불편 지수로 등록한 과제의 순위값(그달 불편 건수 − 그 리뷰 평균 점수/100). 1.0 과제는 0
+const prio = (t: { priority_score?: number | null }) => t.priority_score ?? 0
+
+/** 최근 등록 순. 같은 때 등록했으면 지점 순 → 불편 순위값 큰 순 */
+export function sortTasks<T extends Pick<Task, 'created_at'> & Partial<Pick<Task, 'branch' | 'priority_score'>>>(tasks: T[]): T[] {
+  return [...tasks].sort((a, b) => newest(a, b) || brIdx(a.branch) - brIdx(b.branch) || prio(b) - prio(a))
 }
 
 /** 지점·상태·검색어로 거른다. 검색은 제목, 문제 정의, 해결 방안, 담당, 트리거, 카테고리, 관련 리뷰 */
@@ -81,7 +88,8 @@ export interface TriggerGroup<T> { trigger: string; tasks: T[] }
 /**
  * 변심 트리거별 묶음(1.0 규칙). 한 과제가 트리거 N개에 속하면 N묶음에 다 들어간다.
  * 묶음 안: 진행중 → 시작전 → 완료 → 보류, 같으면 최근 등록 순.
- * 묶음 순서: 미분류는 맨 끝, 전부 보류인 묶음은 뒤로, 진행중 많은 순, 안 끝난 과제 많은 순.
+ * 묶음 순서: 미분류는 맨 끝, 전부 보류인 묶음은 뒤로, 진행중 많은 순, 안 끝난 과제 많은 순,
+ * 같으면 불편 순위값(priority_score) 큰 순 → 최근 등록 순.
  */
 export function groupByTrigger<T extends Task>(tasks: T[]): TriggerGroup<T>[] {
   const map = new Map<string, T[]>()
@@ -100,9 +108,29 @@ export function groupByTrigger<T extends Task>(tasks: T[]): TriggerGroup<T>[] {
       if (b.trigger === UNCLASSIFIED) return -1
       const ah = allHold(a.tasks), bh = allHold(b.tasks)
       if (ah !== bh) return ah ? 1 : -1
+      const top = (xs: T[]) => Math.max(...xs.map(prio))
       return (n(b.tasks, t => t.status === '진행중') - n(a.tasks, t => t.status === '진행중'))
         || (n(b.tasks, t => t.status !== '완료') - n(a.tasks, t => t.status !== '완료'))
+        || (top(b.tasks) - top(a.tasks))
+        || newest(a.tasks[0], b.tasks[0])
     })
+}
+
+export interface BranchSection<T> { branch: string; groups: TriggerGroup<T>[] }
+
+/** 전체 지점을 볼 때 트리거 묶음을 지점 소제목 아래로 나눈다. 묶음 순서는 groupByTrigger 그대로. 여러 지점 묶음은 그 지점들 뒤 */
+export function sectionsByBranch<T extends Task>(groups: TriggerGroup<T>[]): BranchSection<T>[] {
+  const map = new Map<string, TriggerGroup<T>[]>()
+  const order = new Map<string, number[]>()
+  for (const g of groups) {
+    const brs = [...new Set(g.tasks.map(t => t.branch).filter(Boolean) as string[])].sort((a, b) => brIdx(a) - brIdx(b))
+    const key = brs.join('·') || '지점 없음'
+    map.set(key, [...(map.get(key) ?? []), g])
+    order.set(key, [brs.length ? brIdx(brs[0]) : 99, brs.length])
+  }
+  return [...map.entries()]
+    .sort(([a], [b]) => order.get(a)![0] - order.get(b)![0] || order.get(a)![1] - order.get(b)![1])
+    .map(([branch, gs]) => ({ branch, groups: gs }))
 }
 
 // ─── 진행 사항 ──────────────────────────────────────────

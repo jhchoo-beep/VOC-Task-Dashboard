@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  countTasks, editorKey, filterTasks, groupByTrigger, linkLogContent, logContent, logLines, namesFromRows, parseLog, prefillFrom, sortTasks,
+  countTasks, editorKey, filterTasks, groupByTrigger, linkLogContent, logContent, logLines, namesFromRows, parseLog, prefillFrom, sectionsByBranch, sortTasks,
   triggerLabel, triggersToOpen, type Task,
 } from './tasks'
 
@@ -142,5 +142,31 @@ describe('변심 트리거 짧은 이름·처음 펼침', () => {
     const o = { branch: '전체', status: '전체', q: '방음' }
     expect(filterTasks(ts, o)).toEqual([])
     expect(filterTasks(ts, { ...o, names: { '[제주] 변심 트리거 — 긴 문장': '층간 방음 미흡' } }).map(t => t.id)).toEqual(['a'])
+  })
+})
+
+describe('불편 지수 과제 순서', () => {
+  const at = '2026-12-01T00:00:00Z'
+  const nov = [
+    task('j1', { branch: '제주시티', churn_trigger: ['[제주] 불편 지수 — 주차비'], priority_score: 2.93, created_at: at }),
+    task('s3', { branch: '신설', churn_trigger: ['[신설] 불편 지수 — 설명'], priority_score: 3.95, created_at: at }),
+    task('d1', { branch: '동대문', churn_trigger: ['[동대문] 불편 지수 — 젖음'], priority_score: 3.91, created_at: at }),
+    task('s1', { branch: '신설', churn_trigger: ['[신설] 불편 지수 — 청소'], priority_score: 6.93, created_at: at }),
+    task('s2', { branch: '신설', churn_trigger: ['[신설] 불편 지수 — 젖음'], priority_score: 5.92, created_at: at }),
+  ]
+  it('한꺼번에 등록한 과제는 지점 순 → 불편 순위값 큰 순', () => {
+    expect(sortTasks(nov).map(t => t.id)).toEqual(['s1', 's2', 's3', 'd1', 'j1'])
+  })
+  it('전체 지점 트리거 묶음은 지점 소제목(신설 → 동대문 → 제주시티) 아래 불편 순', () => {
+    const secs = sectionsByBranch(groupByTrigger(nov))
+    expect(secs.map(s => s.branch)).toEqual(['신설', '동대문', '제주시티'])
+    expect(secs[0].groups.map(g => g.tasks[0].id)).toEqual(['s1', 's2', 's3'])
+  })
+  it('여러 지점에 걸친 묶음은 그 지점들 뒤에 따로 둔다', () => {
+    const secs = sectionsByBranch(groupByTrigger([
+      task('a', { branch: '동대문', churn_trigger: ['공통'] }), task('b', { branch: '신설', churn_trigger: ['공통'] }),
+      task('c', { branch: '동대문', churn_trigger: ['동'] }), task('d', { branch: '신설', churn_trigger: ['신'] }),
+    ]))
+    expect(secs.map(s => s.branch)).toEqual(['신설', '신설·동대문', '동대문'])
   })
 })
