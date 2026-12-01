@@ -3,6 +3,7 @@ import { supabase } from '@/lib/supabase'
 import { NextRequest, NextResponse, after } from 'next/server'
 import { revalidateTag } from 'next/cache'
 import { notifyNewTask, isV2SlackMuted } from '@/lib/slack'
+import { decidedByOf, parseCandidateBody } from '@/lib/v2/candidateApi'
 
 export async function POST(req: NextRequest) {
   const session = await auth()
@@ -12,11 +13,22 @@ export async function POST(req: NextRequest) {
   const {
     branch, task_month, title, severity, churn_trigger,
     problem_definition, solution, category, assignee, due_date,
-    priority_score, link_url, link_label, review_content, linked_review_ids, origin,
+    priority_score, link_url, link_label, review_content, linked_review_ids, origin, candidate,
   } = body
 
   if (!title?.trim() || !branch) {
     return NextResponse.json({ error: '필수 필드 누락' }, { status: 400 })
+  }
+
+  // 2.0 후보에서 「진행」: 과제와 후보 행을 이 요청에서 함께 저장한다(설계 2026-12-01-v2-task-candidates).
+  // 이미 진행 중(과제가 살아 있음)이면 과제를 만들지 않는다 — 두 사람이 동시에 누를 때 중복 방지.
+  const cand = candidate == null ? null : parseCandidateBody(candidate)
+  if (cand && !cand.ok) return NextResponse.json({ error: cand.error }, { status: 400 })
+  if (cand?.ok) {
+    const { data: row, error: rowErr } = await supabase.from('task_candidates').select('decision,task_id')
+      .eq('branch', cand.v.branch).eq('period', cand.v.period).eq('phenomenon', cand.v.phenomenon).maybeSingle()
+    if (rowErr) return NextResponse.json({ error: rowErr.message }, { status: 500 })
+    if (row?.decision === '진행' && row.task_id) return NextResponse.json({ error: '이미 진행 중인 후보입니다.', task_id: row.task_id }, { status: 409 })
   }
 
   const { data, error } = await supabase.from('tasks').insert({
@@ -36,6 +48,19 @@ export async function POST(req: NextRequest) {
   }).select().single()
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+
+  if (cand?.ok) {
+    const { error: cErr } = await supabase.from('task_candidates').upsert({
+      branch: cand.v.branch, period: cand.v.period, phenomenon: cand.v.phenomenon,
+      decision: '진행', reason: null, task_id: data.id, snapshot: cand.v.snapshot,
+      decided_by: decidedByOf(session), decided_at: new Date().toISOString(),
+    }, { onConflict: 'branch,period,phenomenon' })
+    if (cErr) {
+      // 후보가 대기로 남은 채 과제만 생기면 다시 눌러 중복 등록된다 → 방금 만든 과제를 지우고 실패로 돌려준다
+      await supabase.from('tasks').delete().eq('id', data.id)
+      return NextResponse.json({ error: `후보 저장 실패: ${cErr.message}` }, { status: 500 })
+    }
+  }
 
   revalidateTag('tasks', 'max')
 
