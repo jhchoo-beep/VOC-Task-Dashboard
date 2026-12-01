@@ -99,12 +99,9 @@ export function buildBranchCandidates(branch: string, month: string, revs: Rev[]
     }
   }
 
-  const top = ranks.slice(0, TOP_N).map((r, i) => make(r.phenomenon, i + 1))
-  const topSet = new Set(top.map(c => c.phenomenon))
-  const extra = mine.filter(d => !topSet.has(d.phenomenon))
-    .sort((a, b) => a.decided_at.localeCompare(b.decided_at))
-    .map(d => make(d.phenomenon, null))
-  return { branch, period, periodLabel: periodLabel(scope, month), month, months: pm, cell, items: [...top, ...extra] }
+  // 후보는 상위 3건만. 상위 3 밖에서 이미 진행 중인 과제는 트리거별 보기에서 본다(재헌 12/1)
+  const items = ranks.slice(0, TOP_N).map((r, i) => make(r.phenomenon, i + 1))
+  return { branch, period, periodLabel: periodLabel(scope, month), month, months: pm, cell, items }
 }
 
 const f1 = (x: number) => x.toFixed(1)

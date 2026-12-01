@@ -52,12 +52,10 @@ describe('buildBranchCandidates', () => {
     expect(bc.items[1].state).toBe('제외')
     expect(bc.items[1].decision?.reason).toBe('하드웨어')
   })
-  it('decided outside top3', () => {
+  it('후보는 상위 3건만 — 상위 3 밖에서 이미 진행 중인 것은 붙이지 않는다(재헌 12/1)', () => {
     const { revs, stars } = novSinseol()
     const bc = buildBranchCandidates('신설', '2026-11', revs, stars, [dec({ phenomenon: 'D' })])
-    expect(bc.items).toHaveLength(4)
-    expect(bc.items[3]).toMatchObject({ rank: null, state: '진행' })
-    expect(bc.items[3].r?.phenomenon).toBe('D')
+    expect(bc.items.map(c => c.phenomenon)).toEqual(['A', 'B', 'C'])
   })
   it('다른 기간·다른 지점 결정은 무시한다', () => {
     const { revs, stars } = novSinseol()

@@ -168,7 +168,6 @@
 .v2 .tk-brsec .num { margin-left: 4px; font-weight: 700; color: var(--dim); }
 
 /* 수행과제 후보(불편 지수 상위 3) */
-.v2 .tk-cand-head { display: block; margin-top: 2px; font-size: 12px; font-weight: 600; color: var(--dim); }
 .v2 .tk-cand-out .li-t { color: var(--dim); text-decoration: line-through; }
 .v2 .tk-cand-calc { margin: -4px 0 14px; font-size: 14px; font-weight: 700; color: var(--mute); }
 .v2 .tk-cand-who { font-size: 12px; font-weight: 600; color: var(--dim); }

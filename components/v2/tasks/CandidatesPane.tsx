@@ -25,20 +25,15 @@ export function CandidateList({ data, showHeads, sel, onPick }: {
     <>
       {shown.map(bc => (
         <Fragment key={bc.branch}>
-          {showHeads && (
-            <div className="tk-brsec">
-              {bc.branch} <span className="num">{bc.periodLabel}</span>
-              <span className="tk-cand-head num">불편 지수 {f1(bc.cell.idx)} · 리뷰 {bc.cell.n} · 불편 {bc.cell.neg}</span>
-            </div>
-          )}
+          {showHeads && <div className="tk-brsec">{bc.branch} <span className="num">{bc.items.length}</span></div>}
           {bc.items.map(c => {
             const k = candKey(c)
             return (
               <button key={k} type="button" className={`li tk-row${sel === k ? ' on' : ''}${c.state === '제외' ? ' tk-cand-out' : ''}`}
                 aria-current={sel === k ? 'true' : undefined} onClick={() => onPick(k)}>
                 <span className="li-meta">
-                  <span className="num">{c.rank ?? '·'}</span>
-                  <span className="tk-ell">{c.r?.owner || '주체 미정'}{c.state === '제외' && c.decision?.reason ? ` · ${c.decision.reason}` : ''}</span>
+                  <span className="num">{c.rank}</span>
+                  <span className="tk-ell">{c.state === '제외' && c.decision?.reason ? c.decision.reason : ''}</span>
                   <span className="r"><StatePill c={c} /></span>
                 </span>
                 <span style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
@@ -61,8 +56,8 @@ export function CandidateDetail({ c, bc, texts }: { c: Candidate; bc: BranchCand
   return (
     <>
       <div className="detail-meta">
-        <span>{c.branch} · {bc.periodLabel} · {r?.galaxy ?? '–'} · {r?.owner || '주체 미정'}</span>
-        <span className="r">{c.rank ? <><span className="num">{c.rank}</span>위</> : '순위 밖'}</span>
+        <span>{c.branch} · {bc.periodLabel}</span>
+        <span className="r"><span className="num">{c.rank}</span>위</span>
       </div>
       <h2 className="h2">{c.phenomenon}</h2>
       <div className="tk-cand-calc num">
