@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { resolveBranchTarget, formatCommentForSlack, buildTaskDeepLink, buildSlackText, parseLogType, formatMonthLabel } from './slack'
+import { resolveBranchTarget, formatCommentForSlack, buildTaskDeepLink, buildSlackText, parseLogType, formatMonthLabel, isV2SlackMuted } from './slack'
 
 describe('resolveBranchTarget', () => {
   it('신설을 ssd 스쿼드 채널/유저그룹으로 매핑한다', () => {
@@ -379,5 +379,19 @@ describe('등록 스레드에 후속 알림 묶기', () => {
     const body = bodyOf(0)
     expect(body.thread_ts).toBe('1788177973.610479')
     expect(body.reply_broadcast).toBe(true)
+  })
+})
+
+describe('isV2SlackMuted', () => {
+  it('2.0 화면에서 온 요청은 스위치가 꺼져 있으면 알림을 보내지 않는다', () => {
+    expect(isV2SlackMuted('v2', undefined)).toBe(true)
+    expect(isV2SlackMuted('v2', 'off')).toBe(true)
+  })
+  it('스위치를 on 으로 켜면 2.0 화면 알림도 나간다', () => {
+    expect(isV2SlackMuted('v2', 'on')).toBe(false)
+  })
+  it('1.0 화면(origin 없음)은 스위치와 상관없이 알림이 나간다', () => {
+    expect(isV2SlackMuted(undefined, undefined)).toBe(false)
+    expect(isV2SlackMuted(undefined, 'off')).toBe(false)
   })
 })

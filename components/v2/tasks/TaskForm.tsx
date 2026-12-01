@@ -69,7 +69,7 @@ export default function TaskForm({ task, initialBranch, initialTitle, currentMon
     try {
       const res = isEdit
         ? await fetch('/api/tasks/update', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: task!.id, ...form }) })
-        : await fetch('/api/tasks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form) })
+        : await fetch('/api/tasks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...form, origin: 'v2' }) })
       const body = await res.json().catch(() => ({}))
       if (!res.ok) { alert(body.error ?? '저장하지 못했습니다. 다시 시도해 주세요.'); return }
       onSaved(form.task_month || null, isEdit ? task!.id : body.id)

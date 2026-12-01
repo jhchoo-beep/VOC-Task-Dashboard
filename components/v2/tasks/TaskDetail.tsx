@@ -166,7 +166,7 @@ function Composer({ task, draft, onDraft, author, onAuthor, onReload }: Pick<Pro
       setProgress('')
       const res = await fetch('/api/tasks/logs', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ taskId: task.id, content: logContent(draft.kind, text), author: author.trim() || undefined, attachments }),
+        body: JSON.stringify({ taskId: task.id, content: logContent(draft.kind, text), author: author.trim() || undefined, attachments, origin: 'v2' }),
       })
       if (!res.ok) {
         const err = await res.json().catch(() => ({}))
@@ -187,7 +187,7 @@ function Composer({ task, draft, onDraft, author, onAuthor, onReload }: Pick<Pro
     try {
       const res = await fetch('/api/tasks/logs', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ taskId: task.id, content: linkLogContent(draft.linkUrl, draft.linkLabel), author: author.trim() || undefined }),
+        body: JSON.stringify({ taskId: task.id, content: linkLogContent(draft.linkUrl, draft.linkLabel), author: author.trim() || undefined, origin: 'v2' }),
       })
       if (!res.ok) {
         const err = await res.json().catch(() => ({}))

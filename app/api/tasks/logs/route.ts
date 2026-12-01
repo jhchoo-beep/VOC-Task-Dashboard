@@ -1,7 +1,7 @@
 import { auth } from '@/auth'
 import { supabase } from '@/lib/supabase'
 import { NextRequest, NextResponse, after } from 'next/server'
-import { notifyNewComment } from '@/lib/slack'
+import { notifyNewComment, isV2SlackMuted } from '@/lib/slack'
 
 export async function GET(req: NextRequest) {
   const session = await auth()
@@ -23,7 +23,7 @@ export async function POST(req: NextRequest) {
   const session = await auth()
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-  const { taskId, content, author: bodyAuthor, attachments } = await req.json()
+  const { taskId, content, author: bodyAuthor, attachments, origin } = await req.json()
   if (!taskId || !content?.trim()) return NextResponse.json({ error: '필수 필드 누락' }, { status: 400 })
 
   const author = bodyAuthor?.trim() || (session.user?.name ?? session.user?.email ?? '사용자')
@@ -38,7 +38,7 @@ export async function POST(req: NextRequest) {
   // 실패해도 댓글 저장에는 영향 없음.
   // slack_thread_ts가 있으면 등록 알림 스레드의 답글로 붙는다(채널에도 함께 표시).
   // 이 기능 이전에 등록된 과제는 값이 없어 기존처럼 채널 최상위 메시지로 나간다.
-  after(async () => {
+  if (!isV2SlackMuted(origin)) after(async () => {
     try {
       const { data: task } = await supabase
         .from('tasks').select('branch, title, task_month, slack_thread_ts').eq('id', taskId).single()

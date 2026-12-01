@@ -18,6 +18,12 @@ export function resolveBranchTarget(branch: string): BranchTarget | null {
   return BRANCH_SLACK_MAP[branch] ?? null
 }
 
+// 2.0 화면(/v2)에서 보낸 등록·진행 사항은 슬랙 알림을 잠시 끈다(재헌 2026-12-01).
+// 다시 켜려면 Vercel 환경변수 V2_SLACK_NOTIFY=on 을 넣고 재배포한다. 1.0 화면 알림은 영향 없음.
+export function isV2SlackMuted(origin: unknown, flag = process.env.V2_SLACK_NOTIFY): boolean {
+  return origin === 'v2' && flag !== 'on'
+}
+
 const MAX_LEN = 300
 
 export function formatCommentForSlack(content: string): string {

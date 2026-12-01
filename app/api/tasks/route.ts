@@ -2,7 +2,7 @@ import { auth } from '@/auth'
 import { supabase } from '@/lib/supabase'
 import { NextRequest, NextResponse, after } from 'next/server'
 import { revalidateTag } from 'next/cache'
-import { notifyNewTask } from '@/lib/slack'
+import { notifyNewTask, isV2SlackMuted } from '@/lib/slack'
 
 export async function POST(req: NextRequest) {
   const session = await auth()
@@ -12,7 +12,7 @@ export async function POST(req: NextRequest) {
   const {
     branch, task_month, title, severity, churn_trigger,
     problem_definition, solution, category, assignee, due_date,
-    priority_score, link_url, link_label, review_content, linked_review_ids,
+    priority_score, link_url, link_label, review_content, linked_review_ids, origin,
   } = body
 
   if (!title?.trim() || !branch) {
@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
   // 슬랙 알림: 응답 반환 후 실행(after) — 신규 수행과제 등록을 해당 지점 스쿼드 채널에 통보.
   // 실패해도 과제 저장 응답에는 영향 없음.
   // 발송된 메시지의 ts를 저장해 둔다 — 이후 진행사항 댓글 알림이 이 스레드의 답글로 붙는다.
-  after(async () => {
+  if (!isV2SlackMuted(origin)) after(async () => {
     try {
       const threadTs = await notifyNewTask({
         branch: data.branch,
