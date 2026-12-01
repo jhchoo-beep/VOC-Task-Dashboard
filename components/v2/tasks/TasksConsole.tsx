@@ -348,7 +348,7 @@ export default function TasksConsole(p: Props) {
             {view === 'trigger' && (branch === ALL
               ? sections.map(sec => (
                   <Fragment key={`sec-${sec.branch}`}>
-                    <div className="tk-sec">{sec.branch} <span className="num">{sec.groups.reduce((k, g) => k + g.tasks.length, 0)}</span></div>
+                    <div className="tk-brsec">{sec.branch} <span className="num">{sec.groups.reduce((k, g) => k + g.tasks.length, 0)}</span></div>
                     {sec.groups.map(grpEl)}
                   </Fragment>
                 ))
