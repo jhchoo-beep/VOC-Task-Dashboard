@@ -77,7 +77,7 @@ export function ScoreTip({ c, bc }: { c: Candidate; bc: BranchCandidates }) {
   return <Tip text={text} className="tk-score"><span className="num">+{f1(r?.contrib ?? 0)}</span></Tip>
 }
 
-/** 진행 여부 드롭다운. 진행은 등록 창을 열고(저장해야 진행), 제외·대기는 바로 저장. 진행 중이면 과제를 지워야 풀린다 */
+/** 진행 여부 드롭다운. 진행은 등록 창을 열고(저장해야 진행), 제외·대기는 바로 저장. 진행 중에서 바꾸면 확인 후 이어진 과제를 지운다 */
 export function DecisionSelect({ c, bc, embed, onProceed, onChanged }: {
   c: Candidate; bc: BranchCandidates; embed: boolean; onProceed: () => void; onChanged: () => void
 }) {
@@ -96,17 +96,18 @@ export function DecisionSelect({ c, bc, embed, onProceed, onChanged }: {
   }
   const change = (v: string) => {
     if (v === c.state) return
-    if (v === '진행') onProceed()
-    else if (v === '제외') void call('POST', { ...key, decision: '제외', reason: '', snapshot: snapshotOf(c, bc) })
-    else void call('DELETE', key)
+    if (v === '진행') { onProceed(); return }
+    const dropTask = c.state === '진행'
+    if (dropTask && !confirm(`「${v}」로 바꾸면 연결된 수행과제(진행 사항 포함)가 삭제됩니다. 바꿀까요?`)) return
+    if (v === '제외') void call('POST', { ...key, decision: '제외', reason: '', snapshot: snapshotOf(c, bc), dropTask })
+    else void call('DELETE', { ...key, dropTask })
   }
-  const locked = c.state === '진행'
   return (
     <select className={cls} aria-label={`${c.phenomenon} 진행 여부`} value={c.state} disabled={busy}
       onClick={e => e.stopPropagation()} onChange={e => change(e.target.value)}>
-      <option value="대기" disabled={locked}>대기</option>
+      <option value="대기">대기</option>
       <option value="진행">진행</option>
-      <option value="제외" disabled={locked}>제외</option>
+      <option value="제외">제외</option>
     </select>
   )
 }

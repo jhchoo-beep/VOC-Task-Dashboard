@@ -29,3 +29,10 @@ export function decidedByOf(session: { user?: { name?: string | null; email?: st
 
 /** 등록 창에서 지점을 바꿨으면 후보와 과제 지점이 어긋난다 → 저장 거절 */
 export const candidateBranchMismatch = (cand: { branch: string }, taskBranch: string) => cand.branch !== taskBranch
+
+/** 대기·제외로 바꿀 때 진행 중(과제가 이어진) 후보 처리. dropTask = 이어진 과제를 지워도 된다는 FO 확인 */
+export function releaseAction(row: { decision: string; task_id: string | null } | null, dropTask: boolean):
+  { kind: 'none' } | { kind: 'blocked' } | { kind: 'drop'; taskId: string } {
+  if (!row || row.decision !== '진행' || !row.task_id) return { kind: 'none' }
+  return dropTask ? { kind: 'drop', taskId: row.task_id } : { kind: 'blocked' }
+}

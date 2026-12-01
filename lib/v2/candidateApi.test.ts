@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { candidateBranchMismatch, decidedByOf, parseCandidateBody } from './candidateApi'
+import { candidateBranchMismatch, decidedByOf, parseCandidateBody, releaseAction } from './candidateApi'
 
 describe('parseCandidateBody', () => {
   const ok = { branch: '신설', period: '2026-11', phenomenon: '객실 좁음', snapshot: { count: 5 } }
@@ -30,5 +30,18 @@ describe('candidateBranchMismatch', () => {
   it('등록 창에서 지점을 바꾸면 후보와 과제 지점이 어긋난다', () => {
     expect(candidateBranchMismatch({ branch: '신설' }, '동대문')).toBe(true)
     expect(candidateBranchMismatch({ branch: '신설' }, '신설')).toBe(false)
+  })
+})
+
+describe('releaseAction', () => {
+  it('진행 중인 후보는 과제 삭제 동의(dropTask)가 있어야 대기·제외로 바꾼다', () => {
+    const live = { decision: '진행', task_id: 't1' }
+    expect(releaseAction(live, false)).toEqual({ kind: 'blocked' })
+    expect(releaseAction(live, true)).toEqual({ kind: 'drop', taskId: 't1' })
+  })
+  it('과제가 이어지지 않은 행·행 없음은 그대로 진행', () => {
+    expect(releaseAction(null, true)).toEqual({ kind: 'none' })
+    expect(releaseAction({ decision: '제외', task_id: null }, false)).toEqual({ kind: 'none' })
+    expect(releaseAction({ decision: '진행', task_id: null }, false)).toEqual({ kind: 'none' })
   })
 })

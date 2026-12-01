@@ -1,9 +1,11 @@
 // 수행과제 후보의 FO 선택 저장(제외·되돌리기). 진행은 POST /api/tasks 가 과제와 함께 한 요청에서 저장한다.
+// 진행 중인 후보를 대기·제외로 바꾸면(dropTask: true) 이어진 수행과제를 지운다(FK on delete set null 로 task_id 가 비워짐).
 // 설계: docs/superpowers/specs/2026-12-01-v2-task-candidates-design.md
 import { auth } from '@/auth'
 import { supabase } from '@/lib/supabase'
 import { NextRequest, NextResponse } from 'next/server'
-import { decidedByOf, parseCandidateBody } from '@/lib/v2/candidateApi'
+import { revalidateTag } from 'next/cache'
+import { decidedByOf, parseCandidateBody, releaseAction } from '@/lib/v2/candidateApi'
 
 async function current(branch: string, period: string, phenomenon: string) {
   const { data, error } = await supabase.from('task_candidates').select('id,decision,task_id')
@@ -12,7 +14,17 @@ async function current(branch: string, period: string, phenomenon: string) {
   return data as { id: string; decision: string; task_id: string | null } | null
 }
 
-const liveProceed = (row: { decision: string; task_id: string | null } | null) => !!row && row.decision === '진행' && !!row.task_id
+/** 진행 중이면 이어진 과제를 지운다. 동의가 없으면 409 응답을 돌려준다 */
+async function release(row: { decision: string; task_id: string | null } | null, dropTask: boolean): Promise<NextResponse | null> {
+  const a = releaseAction(row, dropTask)
+  if (a.kind === 'blocked') return NextResponse.json({ error: '진행 중인 후보입니다. 연결된 수행과제를 지워야 바꿀 수 있습니다.' }, { status: 409 })
+  if (a.kind === 'drop') {
+    const { error } = await supabase.from('tasks').delete().eq('id', a.taskId)
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    revalidateTag('tasks', 'max')
+  }
+  return null
+}
 
 // 제외로 저장(사유 한 줄, 비워도 됨)
 export async function POST(req: NextRequest) {
@@ -23,8 +35,10 @@ export async function POST(req: NextRequest) {
   if (!p.ok) return NextResponse.json({ error: p.error }, { status: 400 })
   const reason = typeof body?.reason === 'string' && body.reason.trim() ? body.reason.trim().slice(0, 200) : null
   try {
-    const row = await current(p.v.branch, p.v.period, p.v.phenomenon)
-    if (liveProceed(row)) return NextResponse.json({ error: '이미 진행 중인 후보입니다. 과제를 지우면 되돌릴 수 있습니다.' }, { status: 409 })
+    let row = await current(p.v.branch, p.v.period, p.v.phenomenon)
+    const stop = await release(row, body?.dropTask === true)
+    if (stop) return stop
+    if (row?.task_id) row = await current(p.v.branch, p.v.period, p.v.phenomenon)
     const fields = { decision: '제외', reason, task_id: null, snapshot: p.v.snapshot, decided_by: decidedByOf(session), decided_at: new Date().toISOString() }
     if (!row) {
       const ins = await supabase.from('task_candidates').insert({ branch: p.v.branch, period: p.v.period, phenomenon: p.v.phenomenon, ...fields })
@@ -42,16 +56,18 @@ export async function POST(req: NextRequest) {
   }
 }
 
-// 제외 → 대기(그 행 하나만 지운다). 진행 중인 행은 과제를 지워야 풀린다
+// 제외·진행 → 대기(그 행 하나만 지운다). 진행 중인 행은 dropTask 가 있으면 과제를 지우고 풀린다
 export async function DELETE(req: NextRequest) {
   const session = await auth()
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  const p = parseCandidateBody(await req.json().catch(() => null))
+  const body = await req.json().catch(() => null)
+  const p = parseCandidateBody(body)
   if (!p.ok) return NextResponse.json({ error: p.error }, { status: 400 })
   try {
     const row = await current(p.v.branch, p.v.period, p.v.phenomenon)
     if (!row) return NextResponse.json({ ok: true })
-    if (liveProceed(row)) return NextResponse.json({ error: '진행 중인 후보는 과제를 지워야 되돌릴 수 있습니다.' }, { status: 409 })
+    const stop = await release(row, body?.dropTask === true)
+    if (stop) return stop
     const { error } = await supabase.from('task_candidates').delete().eq('id', row.id).is('task_id', null)
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })
     return NextResponse.json({ ok: true })
