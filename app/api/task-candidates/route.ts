@@ -25,12 +25,17 @@ export async function POST(req: NextRequest) {
   try {
     const row = await current(p.v.branch, p.v.period, p.v.phenomenon)
     if (liveProceed(row)) return NextResponse.json({ error: '이미 진행 중인 후보입니다. 과제를 지우면 되돌릴 수 있습니다.' }, { status: 409 })
-    const { error } = await supabase.from('task_candidates').upsert({
-      branch: p.v.branch, period: p.v.period, phenomenon: p.v.phenomenon,
-      decision: '제외', reason, task_id: null, snapshot: p.v.snapshot,
-      decided_by: decidedByOf(session), decided_at: new Date().toISOString(),
-    }, { onConflict: 'branch,period,phenomenon' })
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    const fields = { decision: '제외', reason, task_id: null, snapshot: p.v.snapshot, decided_by: decidedByOf(session), decided_at: new Date().toISOString() }
+    if (!row) {
+      const ins = await supabase.from('task_candidates').insert({ branch: p.v.branch, period: p.v.period, phenomenon: p.v.phenomenon, ...fields })
+      if (!ins.error) return NextResponse.json({ ok: true })
+      if (ins.error.code !== '23505') return NextResponse.json({ error: ins.error.message }, { status: 500 })
+    }
+    // 이미 행이 있으면 과제가 이어지지 않은 행(제외·과제가 지워진 진행)만 바꾼다 — 그 사이 진행으로 잡힌 행은 덮지 않는다
+    const upd = await supabase.from('task_candidates').update(fields)
+      .eq('branch', p.v.branch).eq('period', p.v.period).eq('phenomenon', p.v.phenomenon).is('task_id', null).select('id')
+    if (upd.error) return NextResponse.json({ error: upd.error.message }, { status: 500 })
+    if (!(upd.data ?? []).length) return NextResponse.json({ error: '다른 사람이 먼저 진행했습니다. 화면을 새로 고쳐 주세요.' }, { status: 409 })
     return NextResponse.json({ ok: true })
   } catch (e) {
     return NextResponse.json({ error: (e as Error).message }, { status: 500 })
@@ -47,7 +52,7 @@ export async function DELETE(req: NextRequest) {
     const row = await current(p.v.branch, p.v.period, p.v.phenomenon)
     if (!row) return NextResponse.json({ ok: true })
     if (liveProceed(row)) return NextResponse.json({ error: '진행 중인 후보는 과제를 지워야 되돌릴 수 있습니다.' }, { status: 409 })
-    const { error } = await supabase.from('task_candidates').delete().eq('id', row.id)
+    const { error } = await supabase.from('task_candidates').delete().eq('id', row.id).is('task_id', null)
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })
     return NextResponse.json({ ok: true })
   } catch (e) {

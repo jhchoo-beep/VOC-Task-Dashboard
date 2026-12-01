@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { decidedByOf, parseCandidateBody } from './candidateApi'
+import { candidateBranchMismatch, decidedByOf, parseCandidateBody } from './candidateApi'
 
 describe('parseCandidateBody', () => {
   const ok = { branch: '신설', period: '2026-11', phenomenon: '객실 좁음', snapshot: { count: 5 } }
@@ -23,5 +23,12 @@ describe('decidedByOf', () => {
     expect(decidedByOf({ user: { name: null, email: 'jh.choo@mgrv.company' } })).toBe('jh.choo')
     expect(decidedByOf({ user: {} })).toBeNull()
     expect(decidedByOf(null)).toBeNull()
+  })
+})
+
+describe('candidateBranchMismatch', () => {
+  it('등록 창에서 지점을 바꾸면 후보와 과제 지점이 어긋난다', () => {
+    expect(candidateBranchMismatch({ branch: '신설' }, '동대문')).toBe(true)
+    expect(candidateBranchMismatch({ branch: '신설' }, '신설')).toBe(false)
   })
 })

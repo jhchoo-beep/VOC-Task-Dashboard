@@ -3,7 +3,7 @@ import { supabase } from '@/lib/supabase'
 import { NextRequest, NextResponse, after } from 'next/server'
 import { revalidateTag } from 'next/cache'
 import { notifyNewTask, isV2SlackMuted } from '@/lib/slack'
-import { decidedByOf, parseCandidateBody } from '@/lib/v2/candidateApi'
+import { candidateBranchMismatch, decidedByOf, parseCandidateBody } from '@/lib/v2/candidateApi'
 
 export async function POST(req: NextRequest) {
   const session = await auth()
@@ -24,6 +24,7 @@ export async function POST(req: NextRequest) {
   // 이미 진행 중(과제가 살아 있음)이면 과제를 만들지 않는다 — 두 사람이 동시에 누를 때 중복 방지.
   const cand = candidate == null ? null : parseCandidateBody(candidate)
   if (cand && !cand.ok) return NextResponse.json({ error: cand.error }, { status: 400 })
+  if (cand?.ok && candidateBranchMismatch(cand.v, branch)) return NextResponse.json({ error: '후보와 과제의 지점이 다릅니다. 지점을 바꾸지 말고 저장해 주세요.' }, { status: 400 })
   if (cand?.ok) {
     const { data: row, error: rowErr } = await supabase.from('task_candidates').select('decision,task_id')
       .eq('branch', cand.v.branch).eq('period', cand.v.period).eq('phenomenon', cand.v.phenomenon).maybeSingle()
@@ -50,15 +51,32 @@ export async function POST(req: NextRequest) {
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
   if (cand?.ok) {
-    const { error: cErr } = await supabase.from('task_candidates').upsert({
-      branch: cand.v.branch, period: cand.v.period, phenomenon: cand.v.phenomenon,
+    // 후보 행을 「비어 있을 때만」 잡는다. 위 확인과 이 사이에 다른 사람이 먼저 진행·제외했으면 0행 → 방금 만든 과제를 지우고 409.
+    // insert 가 겹치면 unique 위반(23505) → 과제가 지워진 진행 행(task_id 비어 있음)일 때만 update 로 잡는다.
+    // update 의 조건은 Postgres 가 행 잠금 뒤 다시 확인하므로 동시에 두 요청이 와도 하나만 잡힌다.
+    const fields = {
       decision: '진행', reason: null, task_id: data.id, snapshot: cand.v.snapshot,
       decided_by: decidedByOf(session), decided_at: new Date().toISOString(),
-    }, { onConflict: 'branch,period,phenomenon' })
-    if (cErr) {
-      // 후보가 대기로 남은 채 과제만 생기면 다시 눌러 중복 등록된다 → 방금 만든 과제를 지우고 실패로 돌려준다
-      await supabase.from('tasks').delete().eq('id', data.id)
-      return NextResponse.json({ error: `후보 저장 실패: ${cErr.message}` }, { status: 500 })
+    }
+    const keys = { branch: cand.v.branch, period: cand.v.period, phenomenon: cand.v.phenomenon }
+    let claimed = false
+    let cErr: string | null = null
+    const ins = await supabase.from('task_candidates').insert({ ...keys, ...fields }).select('id')
+    if (!ins.error) claimed = true
+    else if (ins.error.code === '23505') {
+      const upd = await supabase.from('task_candidates').update(fields)
+        .eq('branch', keys.branch).eq('period', keys.period).eq('phenomenon', keys.phenomenon)
+        .eq('decision', '진행').is('task_id', null).select('id')
+      if (upd.error) cErr = upd.error.message
+      else claimed = (upd.data ?? []).length > 0
+    } else cErr = ins.error.message
+    if (!claimed) {
+      // 후보가 대기로 남은 채 과제만 생기면 다시 눌러 중복 등록된다 → 방금 만든 과제를 지운다
+      const del = await supabase.from('tasks').delete().eq('id', data.id)
+      if (del.error) console.error('[task-candidates] 후보 저장 실패 뒤 과제 되돌리기 실패', data.id, del.error.message)
+      return cErr
+        ? NextResponse.json({ error: `후보 저장 실패: ${cErr}${del.error ? ' (과제가 남았을 수 있습니다)' : ''}` }, { status: 500 })
+        : NextResponse.json({ error: '다른 사람이 먼저 이 후보를 정했습니다. 화면을 새로 고쳐 주세요.' }, { status: 409 })
     }
   }
 

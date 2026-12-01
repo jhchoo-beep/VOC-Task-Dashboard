@@ -48,7 +48,7 @@ FO가 고르는 그 화면에서 근거 숫자가 바로 보여야 한다. 지�
   - 진행: 「진행」 → 등록 창이 채워져 열림 → 저장 성공하면 진행으로 기록하고 과제 id를 잇는다. 창을 닫으면 아무것도 기록하지 않는다.
   - 이어진 과제를 지우면 그 후보는 대기로 돌아간다(과제 id가 비면 대기로 본다).
   - 제외: 사유 한 줄(비워도 됨). 제외는 대기로 되돌릴 수 있다.
-- **등록 창 채우는 값:** 지점, 달(고성은 분기의 마지막 달), 제목 `[지점] 수행과제 — {불편}`(FO가 고침), 트리거 `[지점] 불편 지수 — {불편}`, 문제 정의(순위·건수·평균 점수·기여분·지점 불편 지수·3개월 건수 숫자), 연결 리뷰 id 전부, 리뷰 내용(`[채널 점수] 인용문 / …`), priority_score = 건수 − 평균 점수/100(오늘 정한 순위값).
+- **등록 창 채우는 값:** 지점, 달(후보를 본 달. 고성도 같음 — 12/1 검토에서 분기 마지막 달로 넣으면 기본 화면이 미래 달로 바뀌는 문제가 나와 변경), 제목 `[지점] 수행과제 — {불편}`(FO가 고침), 트리거 `[지점] 불편 지수 — {불편}`, 문제 정의(순위·건수·평균 점수·기여분·지점 불편 지수·3개월 건수 숫자), 연결 리뷰 id 전부, 리뷰 내용(`[채널 점수] 인용문 / …`), priority_score = 건수 − 평균 점수/100(오늘 정한 순위값).
 - **짧은 이름:** 트리거가 `[지점] 불편 지수 — X` 형태면 화면은 X를 짧은 이름으로 쓴다(`churn_trigger_names` 쓰기는 RLS로 막혀 있어 표에 쓰지 않고 규칙으로 처리).
 - **저장소:** 새 표 `task_candidates`.
   - `id uuid pk`, `branch text`, `period text`(2026-11 / 2026-Q4), `phenomenon text`, `decision text`('진행' | '제외'), `reason text null`, `task_id uuid null references tasks(id) on delete set null`, `snapshot jsonb`(고른 순간의 rank, count, avg, contrib, index, n_reviews, review_ids), `decided_by text`, `decided_at timestamptz default now()`, `unique(branch, period, phenomenon)`.

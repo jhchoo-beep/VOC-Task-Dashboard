@@ -42,6 +42,7 @@ export interface BranchCandidates {
   branch: string
   period: string
   periodLabel: string
+  month: string                // 후보를 본 달(과제를 이 달로 등록)
   months: string[]             // 순위를 계산한 달들
   cell: Cell
   items: Candidate[]
@@ -103,7 +104,7 @@ export function buildBranchCandidates(branch: string, month: string, revs: Rev[]
   const extra = mine.filter(d => !topSet.has(d.phenomenon))
     .sort((a, b) => a.decided_at.localeCompare(b.decided_at))
     .map(d => make(d.phenomenon, null))
-  return { branch, period, periodLabel: periodLabel(scope, month), months: pm, cell, items: [...top, ...extra] }
+  return { branch, period, periodLabel: periodLabel(scope, month), month, months: pm, cell, items: [...top, ...extra] }
 }
 
 const f1 = (x: number) => x.toFixed(1)
@@ -122,7 +123,8 @@ export function taskPrefill(c: Candidate, bc: BranchCandidates) {
   lines.push(c.series.map(s => `${mLabel(s.month)} ${s.count}`).join(' · '))
   return {
     branch: c.branch,
-    task_month: bc.months[bc.months.length - 1],
+    // 고성도 본 달로 등록한다. 분기 마지막 달(미래 달)로 넣으면 수행과제 탭 기본 달이 그 달로 바뀌어 다른 지점 후보가 비어 보인다
+    task_month: bc.month,
     title: `[${lb}] 수행과제 — ${c.phenomenon}`,
     churn_trigger: [`[${lb}] 불편 지수 — ${c.phenomenon}`],
     problem_definition: lines.join('\n'),

@@ -26,3 +26,6 @@ export function decidedByOf(session: { user?: { name?: string | null; email?: st
   if (u?.email) return u.email.split('@')[0] || null
   return null
 }
+
+/** 등록 창에서 지점을 바꿨으면 후보와 과제 지점이 어긋난다 → 저장 거절 */
+export const candidateBranchMismatch = (cand: { branch: string }, taskBranch: string) => cand.branch !== taskBranch

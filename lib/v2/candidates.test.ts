@@ -118,10 +118,10 @@ describe('taskPrefill', () => {
     expect(p.linked_review_ids).toHaveLength(7)
     expect(p.review_content).toContain('[Trip.com 4.0] 인용0')
   })
-  it('고성은 분기 마지막 달, 제주시티는 [제주]', () => {
+  it('고성도 후보를 본 달로 등록(분기 마지막 달로 넘기면 기본 화면이 미래 달로 바뀜), 제주시티는 [제주]', () => {
     const g = rev('고성', '2026-10-05', 8), j = rev('제주시티', '2026-11-05', 7)
     const bg = buildBranchCandidates('고성', '2026-11', [g], [star(g, 'P')], [])
-    expect(taskPrefill(bg.items[0], bg).task_month).toBe('2026-12')
+    expect(taskPrefill(bg.items[0], bg).task_month).toBe('2026-11')
     const bj = buildBranchCandidates('제주시티', '2026-11', [j], [star(j, '주차비 별도 부과')], [])
     expect(taskPrefill(bj.items[0], bj).title).toBe('[제주] 수행과제 — 주차비 별도 부과')
   })

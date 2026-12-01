@@ -230,7 +230,11 @@ export default function TasksConsole(p: Props) {
     prefill: taskPrefill(x.c, x.bc),
     candidate: { branch: x.c.branch, period: x.c.period, phenomenon: x.c.phenomenon, snapshot: snapshotOf(x.c, x.bc) },
   })
-  const openTask = (id: string) => { setView('trigger'); pick(id) }
+  // 이어진 과제가 이 달 목록에 없으면(다른 달 과제) 주소로 옮긴다 — TasksView 가 id 로 그 과제의 달을 찾아 연다
+  const openTask = (id: string) => {
+    if (!tasks.some(t => t.id === id)) { router.push(urlWith({ id, month: null, task: null, view: null })); return }
+    setView('trigger'); pick(id)
+  }
 
   const scopeName = branch === ALL ? '전 지점' : branch
   const home = p.embed ? `/embed/v2${p.embedKey ? `?key=${encodeURIComponent(p.embedKey)}` : ''}` : '/v2'
