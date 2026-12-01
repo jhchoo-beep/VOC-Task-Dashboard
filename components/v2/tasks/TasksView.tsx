@@ -5,6 +5,7 @@ import { supabase } from '@/lib/supabase'
 import { ALL, BRANCHES, type Scope } from '@/lib/v2/metrics'
 import { ALL_STATUS, TASK_STATUSES, namesFromRows, prefillFrom, type Task, type TriggerNames } from '@/lib/v2/tasks'
 import TasksConsole from './TasksConsole'
+import { getCandidateData, type CandidateData } from '@/lib/v2/data'
 
 type SP = { [k: string]: string | string[] | undefined }
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -25,6 +26,8 @@ export default async function TasksView({ searchParams, embed = false }: { searc
   }
 
   let props: Awaited<ReturnType<typeof getTasksProps>>
+  // 후보(불편 지수 상위 3)는 과제와 같은 달. 달을 알면 함께 받고, 모르면 과제의 달이 정해진 뒤 받는다
+  let candP: Promise<CandidateData> | null = month ? getCandidateData(month) : null
   try {
     props = await getTasksProps(month, pick ?? undefined)
   } catch (e) {
@@ -42,6 +45,9 @@ export default async function TasksView({ searchParams, embed = false }: { searc
     console.warn('트리거 짧은 이름 조회 실패(원문으로 표시)', (e as Error).message)
   }
 
+  if (!candP || props.currentMonth !== month) candP = props.currentMonth ? getCandidateData(props.currentMonth) : null
+  const candidates: CandidateData = candP ? await candP : { byBranch: [], texts: {}, error: null }
+
   const b = str('branch')
   const st = str('status')
   return (
@@ -57,6 +63,8 @@ export default async function TasksView({ searchParams, embed = false }: { searc
       prefill={embed ? null : prefillFrom({ new: str('new'), branch: b, title: str('title') }, BRANCHES)}
       embed={embed}
       embedKey={embed ? str('key') ?? null : null}
+      candidates={candidates}
+      initialView={str('view') === 'cand' ? 'cand' as const : undefined}
     />
   )
 }

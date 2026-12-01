@@ -6,6 +6,8 @@ import { formatMonth, generateMonthOptions } from '@/lib/utils'
 import { BRANCHES } from '@/lib/v2/metrics'
 import { CATEGORIES, TRIGGER_PRESETS, type Task } from '@/lib/v2/tasks'
 import { SearchIcon } from '../parts'
+import type { TaskPrefill } from '@/lib/v2/candidates'
+import type { CandidateKey } from '@/lib/v2/candidateApi'
 
 interface Props {
   task: Task | null
@@ -15,24 +17,27 @@ interface Props {
   months: string[]
   onClose: () => void
   onSaved: (month: string | null, id: string) => void
+  /** 수행과제 후보에서 「진행」: 등록 창을 근거로 채우고, 저장 때 후보도 진행으로 함께 저장한다 */
+  prefill?: TaskPrefill
+  candidate?: CandidateKey
 }
 
 interface PickedReview { id: string; branch: string; ota_site: string | null; rating: number | null; severity: string | null; review_month: string | null; content_ko: string | null; content: string | null }
 
-export default function TaskForm({ task, initialBranch, initialTitle, currentMonth, months, onClose, onSaved }: Props) {
+export default function TaskForm({ task, initialBranch, initialTitle, currentMonth, months, onClose, onSaved, prefill, candidate }: Props) {
   const isEdit = !!task
   // 월 선택지: DB에 있는 월 + 최근 12개월(1.0 과 같음)
   const allMonths = useMemo(() => [...new Set([...(months ?? []), ...generateMonthOptions(), ...(currentMonth ? [currentMonth] : [])])].sort().reverse(), [months, currentMonth])
   const [form, setForm] = useState({
-    branch: task?.branch ?? initialBranch ?? '',
-    task_month: task?.task_month ?? currentMonth,
-    title: task?.title ?? initialTitle ?? '',
+    branch: task?.branch ?? prefill?.branch ?? initialBranch ?? '',
+    task_month: task?.task_month ?? prefill?.task_month ?? currentMonth,
+    title: task?.title ?? prefill?.title ?? initialTitle ?? '',
     severity: task?.severity ?? 'High',
-    churn_trigger: Array.isArray(task?.churn_trigger) ? [...task!.churn_trigger!] : [] as string[],
-    problem_definition: task?.problem_definition ?? '',
+    churn_trigger: Array.isArray(task?.churn_trigger) ? [...task!.churn_trigger!] : prefill ? [...prefill.churn_trigger] : [] as string[],
+    problem_definition: task?.problem_definition ?? prefill?.problem_definition ?? '',
     solution: task?.solution ?? '',
-    review_content: task?.review_content ?? '',
-    linked_review_ids: Array.isArray(task?.linked_review_ids) ? [...task!.linked_review_ids!] : [] as string[],
+    review_content: task?.review_content ?? prefill?.review_content ?? '',
+    linked_review_ids: Array.isArray(task?.linked_review_ids) ? [...task!.linked_review_ids!] : prefill ? [...prefill.linked_review_ids] : [] as string[],
     category: Array.isArray(task?.category) ? [...task!.category!] : [] as string[],
     assignee: task?.assignee ?? '',
     due_date: task?.due_date ?? '',
@@ -69,7 +74,7 @@ export default function TaskForm({ task, initialBranch, initialTitle, currentMon
     try {
       const res = isEdit
         ? await fetch('/api/tasks/update', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: task!.id, ...form }) })
-        : await fetch('/api/tasks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...form, origin: 'v2' }) })
+        : await fetch('/api/tasks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...form, origin: 'v2', ...(prefill && !isEdit ? { priority_score: prefill.priority_score } : {}), ...(candidate && !isEdit ? { candidate } : {}) }) })
       const body = await res.json().catch(() => ({}))
       if (!res.ok) { alert(body.error ?? '저장하지 못했습니다. 다시 시도해 주세요.'); return }
       onSaved(form.task_month || null, isEdit ? task!.id : body.id)

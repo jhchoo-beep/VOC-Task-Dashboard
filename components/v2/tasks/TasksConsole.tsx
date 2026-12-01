@@ -17,10 +17,14 @@ import { Chevron, StatusPill, mdOf } from './bits'
 import TaskDetail, { EMPTY_DRAFT, type Draft } from './TaskDetail'
 import TaskSide, { type TriggerLink } from './TaskSide'
 import TaskForm from './TaskForm'
+import { CandidateDetail, CandidateList, CandidateSide, candKey } from './CandidatesPane'
+import { snapshotOf, taskPrefill, type TaskPrefill } from '@/lib/v2/candidates'
+import type { CandidateKey } from '@/lib/v2/candidateApi'
+import type { CandidateData } from '@/lib/v2/data'
 import '@/app/v2/tasks/tasks.css'
 
-type View = 'trigger' | 'list'
-type FormState = null | { mode: 'new'; branch: string; title: string; fromUrl: boolean } | { mode: 'edit'; task: Task }
+type View = 'cand' | 'trigger' | 'list'
+type FormState = null | { mode: 'new'; branch: string; title: string; fromUrl: boolean; prefill?: TaskPrefill; candidate?: CandidateKey } | { mode: 'edit'; task: Task }
 export type LogsState = 'loading' | 'ok' | 'error'
 
 interface Props {
@@ -35,6 +39,9 @@ interface Props {
   prefill: { branch: string; title: string } | null
   embed: boolean
   embedKey: string | null
+  /** 불편 지수 상위 3 후보(지점별)와 근거 리뷰 원문 */
+  candidates: CandidateData
+  initialView?: 'cand'
 }
 
 const AUTHOR_KEY = 'voc2-log-author'
@@ -61,7 +68,8 @@ export default function TasksConsole(p: Props) {
   const [branch, setBranch] = useState<Scope>(p.initialBranch)
   const [status, setStatus] = useState(p.initialStatus)
   const [q, setQ] = useState('')
-  const [view, setView] = useState<View>('trigger')
+  const [view, setView] = useState<View>(p.initialView ?? 'trigger')
+  const [candSel, setCandSel] = useState<string | null>(null)
   const [sel, setSel] = useState<string | null>(p.initialSel)
   // 트리거 묶음은 처음에 모두 접는다. 딥링크(?id=)로 들어오면 그 과제가 속한 트리거만 펼친다.
   // 펼침은 트리거 원문(묶음 키) 하나당 하나 — 묶음마다 독립이다
@@ -213,6 +221,17 @@ export default function TasksConsole(p: Props) {
     router.refresh()
   }
 
+  // 후보: 지점 필터만 따른다(상태·검색은 과제용)
+  const candData = branch === ALL ? p.candidates.byBranch : p.candidates.byBranch.filter(bc => bc.branch === branch)
+  const candAll = candData.flatMap(bc => bc.items.map(c => ({ c, bc })))
+  const candCur = candAll.find(x => candKey(x.c) === candSel) ?? candAll[0] ?? null
+  const proceed = (x: NonNullable<typeof candCur>) => setForm({
+    mode: 'new', branch: x.c.branch, title: '', fromUrl: false,
+    prefill: taskPrefill(x.c, x.bc),
+    candidate: { branch: x.c.branch, period: x.c.period, phenomenon: x.c.phenomenon, snapshot: snapshotOf(x.c, x.bc) },
+  })
+  const openTask = (id: string) => { setView('trigger'); pick(id) }
+
   const scopeName = branch === ALL ? '전 지점' : branch
   const home = p.embed ? `/embed/v2${p.embedKey ? `?key=${encodeURIComponent(p.embedKey)}` : ''}` : '/v2'
   const monthOpts = p.months.includes(p.currentMonth) || !p.currentMonth ? p.months : [p.currentMonth, ...p.months]
@@ -333,6 +352,9 @@ export default function TasksConsole(p: Props) {
       <div className="v2-panes">
         <section className="v2-pane list" aria-label="수행과제 목록">
           <div className="tabbs" role="tablist">
+            <button type="button" role="tab" aria-selected={view === 'cand'} className={`tabb${view === 'cand' ? ' on' : ''}`} onClick={() => setView('cand')}>
+              후보 <span className="num">{candAll.length}</span>
+            </button>
             <button type="button" role="tab" aria-selected={view === 'trigger'} className={`tabb${view === 'trigger' ? ' on' : ''}`} onClick={() => setView('trigger')}>
               트리거별 <span className="num">{groups.length}</span>
             </button>
@@ -341,7 +363,10 @@ export default function TasksConsole(p: Props) {
             </button>
           </div>
           <div className="scroll" ref={listRef}>
-            {visible.length === 0 && (
+            {view === 'cand' && (p.candidates.error
+              ? <div className="empty">{p.candidates.error}</div>
+              : <CandidateList data={candData} showHeads={branch === ALL} sel={candCur ? candKey(candCur.c) : null} onPick={setCandSel} />)}
+            {view !== 'cand' && visible.length === 0 && (
               <div className="empty">{p.tasks.length === 0 ? `${p.currentMonth ? formatMonth(p.currentMonth) : '이 달'} 수행과제 없음` : '조건에 맞는 수행과제 없음'}</div>
             )}
             {view === 'list' && visible.map(t => row(t))}
@@ -357,7 +382,8 @@ export default function TasksConsole(p: Props) {
         </section>
 
         <section className="v2-pane main" aria-label="고른 수행과제" ref={detailRef}>
-          {cur
+          {view === 'cand' ? (candCur ? <CandidateDetail key={candKey(candCur.c)} c={candCur.c} bc={candCur.bc} texts={p.candidates.texts} /> : <div className="empty">후보 없음</div>)
+          : cur
             ? <TaskDetail key={cur.id} task={cur} logs={logs[cur.id]} logsState={logsState} draft={drafts[cur.id] ?? EMPTY_DRAFT}
                 onDraft={patch => patchDraft(cur.id, patch)} author={author} onAuthor={setAuthor}
                 onReload={() => reloadLogs(cur.id)} embed={p.embed} />
@@ -365,7 +391,11 @@ export default function TasksConsole(p: Props) {
         </section>
 
         <aside className="v2-pane side" aria-label="상태와 정보">
-          {cur
+          {view === 'cand' ? (candCur
+            ? <CandidateSide key={candKey(candCur.c)} c={candCur.c} bc={candCur.bc} embed={p.embed}
+                onProceed={() => proceed(candCur)} onOpenTask={openTask} onChanged={() => router.refresh()} />
+            : null)
+          : cur
             ? <TaskSide key={cur.id} task={cur} embed={p.embed} updating={updatingId === cur.id}
                 onStatus={s => changeStatus(cur.id, s)} onEdit={() => setForm({ mode: 'edit', task: cur })} onDelete={() => deleteTask(cur.id)}
                 links={links} names={names} onSaveLink={saveLink} onDeleteLink={deleteLink} />
@@ -381,6 +411,8 @@ export default function TasksConsole(p: Props) {
           initialTitle={form.mode === 'new' ? form.title : undefined}
           currentMonth={p.currentMonth} months={p.months}
           onClose={closeForm} onSaved={onSaved}
+          prefill={form.mode === 'new' ? form.prefill : undefined}
+          candidate={form.mode === 'new' ? form.candidate : undefined}
         />
       )}
     </main>

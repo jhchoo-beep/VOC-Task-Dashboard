@@ -170,3 +170,11 @@ describe('불편 지수 과제 순서', () => {
     expect(secs.map(s => s.branch)).toEqual(['신설', '신설·동대문', '동대문'])
   })
 })
+
+describe('triggerLabel — 불편 지수 트리거', () => {
+  it('짧은 이름 표에 없어도 「[지점] 불편 지수 — X」는 X 를 짧은 이름으로', () => {
+    expect(triggerLabel('[신설] 불편 지수 — 객실 좁음', {})).toEqual({ short: '객실 좁음', full: '[신설] 불편 지수 — 객실 좁음', hasShort: true })
+    expect(triggerLabel('[신설] 불편 지수 — 객실 좁음', { '[신설] 불편 지수 — 객실 좁음': '좁음' }).short).toBe('좁음')
+    expect(triggerLabel('[신설] 변심 트리거 — 무엇', {}).hasShort).toBe(false)
+  })
+})

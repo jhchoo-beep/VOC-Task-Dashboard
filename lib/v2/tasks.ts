@@ -232,7 +232,8 @@ export function prefillFrom(sp: { new?: string; branch?: string; title?: string 
 export type TriggerNames = Record<string, string>
 
 export function triggerLabel(trigger: string, names: TriggerNames | null | undefined): { short: string; full: string; hasShort: boolean } {
-  const s = names?.[trigger]?.trim()
+  // 2.0 불편 지수 과제의 트리거(`[지점] 불편 지수 — X`)는 표가 없어도 X 가 짧은 이름
+  const s = names?.[trigger]?.trim() || trigger.match(/^\[[^\]]+\] 불편 지수 — (.+)$/)?.[1]?.trim()
   return s && s !== trigger ? { short: s, full: trigger, hasShort: true } : { short: trigger, full: trigger, hasShort: false }
 }
 
