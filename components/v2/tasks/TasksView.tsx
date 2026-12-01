@@ -64,7 +64,6 @@ export default async function TasksView({ searchParams, embed = false }: { searc
       embed={embed}
       embedKey={embed ? str('key') ?? null : null}
       candidates={candidates}
-      initialView={str('view') === 'cand' ? 'cand' as const : undefined}
     />
   )
 }

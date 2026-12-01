@@ -56,6 +56,8 @@ describe('buildBranchCandidates', () => {
     const { revs, stars } = novSinseol()
     const bc = buildBranchCandidates('신설', '2026-11', revs, stars, [dec({ phenomenon: 'D' })])
     expect(bc.items.map(c => c.phenomenon)).toEqual(['A', 'B', 'C'])
+    expect(bc.decided.map(c => c.phenomenon)).toEqual(['D'])
+    expect(bc.decided[0]).toMatchObject({ rank: null, state: '진행' })
   })
   it('다른 기간·다른 지점 결정은 무시한다', () => {
     const { revs, stars } = novSinseol()

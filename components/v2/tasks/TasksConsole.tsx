@@ -9,7 +9,7 @@ import { supabase } from '@/lib/supabase'
 import { formatMonth } from '@/lib/utils'
 import { ALL, BRANCHES, type Scope } from '@/lib/v2/metrics'
 import {
-  ALL_STATUS, TASK_STATUSES, countTasks, filterTasks, groupByTrigger, sectionsByBranch, sortTasks, triggerLabel, triggersOf, triggersToOpen, UNCLASSIFIED,
+  ALL_STATUS, TASK_STATUSES, countTasks, filterTasks, groupByTrigger, sortTasks, triggerLabel, triggersOf, triggersToOpen, UNCLASSIFIED,
   type Task, type TaskLog, type TriggerNames,
 } from '@/lib/v2/tasks'
 import { SearchIcon, mLabel } from '../parts'
@@ -17,13 +17,14 @@ import { Chevron, StatusPill, mdOf } from './bits'
 import TaskDetail, { EMPTY_DRAFT, type Draft } from './TaskDetail'
 import TaskSide, { type TriggerLink } from './TaskSide'
 import TaskForm from './TaskForm'
-import { CandidateDetail, CandidateList, CandidateSide, candKey } from './CandidatesPane'
+import { CandidateDetail, DecisionSelect, ScoreTip } from './CandidatesPane'
+import { boardSections, type BoardRow } from '@/lib/v2/triggerBoard'
 import { snapshotOf, taskPrefill, type TaskPrefill } from '@/lib/v2/candidates'
 import type { CandidateKey } from '@/lib/v2/candidateApi'
 import type { CandidateData } from '@/lib/v2/data'
 import '@/app/v2/tasks/tasks.css'
 
-type View = 'cand' | 'trigger' | 'list'
+type View = 'trigger' | 'list'
 type FormState = null | { mode: 'new'; branch: string; title: string; fromUrl: boolean; prefill?: TaskPrefill; candidate?: CandidateKey } | { mode: 'edit'; task: Task }
 export type LogsState = 'loading' | 'ok' | 'error'
 
@@ -41,7 +42,6 @@ interface Props {
   embedKey: string | null
   /** 불편 지수 상위 3 후보(지점별)와 근거 리뷰 원문 */
   candidates: CandidateData
-  initialView?: 'cand'
 }
 
 const AUTHOR_KEY = 'voc2-log-author'
@@ -68,7 +68,7 @@ export default function TasksConsole(p: Props) {
   const [branch, setBranch] = useState<Scope>(p.initialBranch)
   const [status, setStatus] = useState(p.initialStatus)
   const [q, setQ] = useState('')
-  const [view, setView] = useState<View>(p.initialView ?? 'trigger')
+  const [view, setView] = useState<View>('trigger')
   const [candSel, setCandSel] = useState<string | null>(null)
   const [sel, setSel] = useState<string | null>(p.initialSel)
   // 트리거 묶음은 처음에 모두 접는다. 딥링크(?id=)로 들어오면 그 과제가 속한 트리거만 펼친다.
@@ -101,8 +101,11 @@ export default function TasksConsole(p: Props) {
   const names = p.triggerNames
   const visible = useMemo(() => sortTasks(filterTasks(tasks, { branch, status, q, names })), [tasks, branch, status, q, names])
   const groups = useMemo(() => groupByTrigger(visible), [visible])
-  const sections = useMemo(() => sectionsByBranch(groups), [groups])
-  const first = view === 'trigger' ? (branch === ALL ? sections[0]?.groups[0] : groups[0])?.tasks[0] : visible[0]
+  // 트리거별 = 과제 트리거 묶음 + 불편 지수 후보(과제 없는 상위 3도 줄로). 상태 필터·검색 중이면 과제 없는 후보는 뺀다
+  const candData = useMemo(() => (branch === ALL ? p.candidates.byBranch : p.candidates.byBranch.filter(bc => bc.branch === branch)), [p.candidates, branch])
+  const board = useMemo(() => boardSections(groups, candData, { bare: status === ALL_STATUS && !q.trim() }), [groups, candData, status, q])
+  const boardCount = board.reduce((k, s) => k + s.rows.length, 0)
+  const first = view === 'trigger' ? board.flatMap(s => s.rows).find(r => r.group)?.group?.tasks[0] : visible[0]
   const cur = visible.find(t => t.id === sel) ?? first ?? null
 
   // 진행 사항: 인증 API 대신 Supabase 직접 조회(anon, 공개 읽기) — 비로그인 임베드에서도 보이게(1.0 과 같은 방식)
@@ -164,6 +167,7 @@ export default function TasksConsole(p: Props) {
 
   const pick = (id: string) => {
     setSel(id)
+    setCandSel(null)
     // 과제 목록 보기에서 고른 과제도, 트리거별 보기로 돌아오면 그 트리거가 펼쳐져 있게
     const open = triggersToOpen(tasks, id)
     if (open.some(t => !expanded.has(t))) setExpanded(prev => new Set([...prev, ...open]))
@@ -222,19 +226,13 @@ export default function TasksConsole(p: Props) {
   }
 
   // 후보: 지점 필터만 따른다(상태·검색은 과제용)
-  const candData = branch === ALL ? p.candidates.byBranch : p.candidates.byBranch.filter(bc => bc.branch === branch)
-  const candAll = candData.flatMap(bc => bc.items.map(c => ({ c, bc })))
-  const candCur = candAll.find(x => candKey(x.c) === candSel) ?? candAll[0] ?? null
-  const proceed = (x: NonNullable<typeof candCur>) => setForm({
+  // 과제 없는 후보 줄을 누르면 가운데에 근거를 보인다(과제를 고르면 지운다)
+  const candCur = candSel ? board.flatMap(s => s.rows).find(r => !r.group && r.key === candSel)?.cand ?? null : null
+  const proceed = (x: NonNullable<BoardRow<Task>['cand']>) => setForm({
     mode: 'new', branch: x.c.branch, title: '', fromUrl: false,
     prefill: taskPrefill(x.c, x.bc),
     candidate: { branch: x.c.branch, period: x.c.period, phenomenon: x.c.phenomenon, snapshot: snapshotOf(x.c, x.bc) },
   })
-  // 이어진 과제가 이 달 목록에 없으면(다른 달 과제) 주소로 옮긴다 — TasksView 가 id 로 그 과제의 달을 찾아 연다
-  const openTask = (id: string) => {
-    if (!tasks.some(t => t.id === id)) { router.push(urlWith({ id, month: null, task: null, view: null })); return }
-    setView('trigger'); pick(id)
-  }
 
   const scopeName = branch === ALL ? '전 지점' : branch
   const home = p.embed ? `/embed/v2${p.embedKey ? `?key=${encodeURIComponent(p.embedKey)}` : ''}` : '/v2'
@@ -262,7 +260,29 @@ export default function TasksConsole(p: Props) {
   }
 
   // 트리거 묶음 한 줄(전체 지점이면 지점 소제목 아래에 놓인다)
-  const grpEl = (g: (typeof groups)[number]) => {
+  // 과제 없는 후보 줄(불편 지수 상위 3 중 아직 진행 안 한 것)
+  const bareEl = (rw: BoardRow<Task>) => {
+    const x = rw.cand!
+    const on = candSel === rw.key
+    return (
+      <div key={rw.key} className="tk-grp">
+        <div className={`tk-grp-h${on ? ' has-cur' : ''}`}>
+          <button type="button" className="tk-grp-btn" onClick={() => { setCandSel(rw.key); setSel(null) }}>
+            <span className="tk-grp-top">
+              <span className="tk-chevbox tk-chev-none" aria-hidden="true" />
+              <span className="tk-grp-t">{x.c.phenomenon}</span>
+              <ScoreTip c={x.c} bc={x.bc} />
+            </span>
+            <span className="li-meta tk-grp-meta"><span className="tk-ell">{x.c.branch}</span></span>
+          </button>
+          <DecisionSelect c={x.c} bc={x.bc} embed={p.embed} onProceed={() => proceed(x)} onChanged={() => router.refresh()} />
+        </div>
+      </div>
+    )
+  }
+  const rowEl = (rw: BoardRow<Task>) => (rw.group ? grpEl(rw.group, rw.cand) : bareEl(rw))
+
+  const grpEl = (g: (typeof groups)[number], cand: BoardRow<Task>['cand'] = null) => {
     const gi = groups.indexOf(g)
     // 🔴 펼침 상태는 트리거 원문(g.trigger) 하나에만 묶는다. key 도 원문 — 순서(gi)로 잡으면 필터가 바뀔 때 다른 묶음으로 샌다
     const open = expanded.has(g.trigger)
@@ -281,17 +301,18 @@ export default function TasksConsole(p: Props) {
             <span className="tk-grp-top">
               <span className="tk-chevbox"><Chevron open={open} /></span>
               <span className={`tk-grp-t${g.trigger === UNCLASSIFIED ? ' dim' : ''}`}>{lb.short}</span>
-              <span className="tk-grp-n">과제 <span className="num">{g.tasks.length}</span></span>
+              {cand ? <ScoreTip c={cand.c} bc={cand.bc} /> : <span className="tk-grp-n">과제 <span className="num">{g.tasks.length}</span></span>}
             </span>
             <span className="li-meta tk-grp-meta">
               <span className="tk-ell">
                 {brs.join(', ')}
                 {parts.map(s => <span key={s}> · <span className={`tk-grp-s s-${s}`}>{s} <span className="num">{c.byStatus[s]}</span></span></span>)}
               </span>
-              <span className="r">완료 <span className="num">{c.done}/{c.total}</span></span>
+              {!cand && <span className="r">완료 <span className="num">{c.done}/{c.total}</span></span>}
             </span>
-            <span className="tk-gbar" aria-hidden="true"><i className={c.pct === 100 ? 'full' : ''} style={{ width: `${c.pct ?? 0}%` }} /></span>
+            {!cand && <span className="tk-gbar" aria-hidden="true"><i className={c.pct === 100 ? 'full' : ''} style={{ width: `${c.pct ?? 0}%` }} /></span>}
           </button>
+          {cand && <DecisionSelect c={cand.c} bc={cand.bc} embed={p.embed} onProceed={() => proceed(cand)} onChanged={() => router.refresh()} />}
           {link?.url && (
             <a className="lnk tk-grp-link" href={link.url} target="_blank" rel="noopener noreferrer">{link.label || '참고'} ↗</a>
           )}
@@ -356,37 +377,31 @@ export default function TasksConsole(p: Props) {
       <div className="v2-panes">
         <section className="v2-pane list" aria-label="수행과제 목록">
           <div className="tabbs" role="tablist">
-            <button type="button" role="tab" aria-selected={view === 'cand'} className={`tabb${view === 'cand' ? ' on' : ''}`} onClick={() => setView('cand')}>
-              후보 <span className="num">{candAll.length}</span>
-            </button>
             <button type="button" role="tab" aria-selected={view === 'trigger'} className={`tabb${view === 'trigger' ? ' on' : ''}`} onClick={() => setView('trigger')}>
-              트리거별 <span className="num">{groups.length}</span>
+              트리거별 <span className="num">{boardCount}</span>
             </button>
             <button type="button" role="tab" aria-selected={view === 'list'} className={`tabb${view === 'list' ? ' on' : ''}`} onClick={() => setView('list')}>
               과제 목록 <span className="num">{visible.length}</span>
             </button>
           </div>
           <div className="scroll" ref={listRef}>
-            {view === 'cand' && (p.candidates.error
-              ? <div className="empty">{p.candidates.error}</div>
-              : <CandidateList data={candData} showHeads={branch === ALL} sel={candCur ? candKey(candCur.c) : null} onPick={setCandSel} />)}
-            {view !== 'cand' && visible.length === 0 && (
+            {(view === 'list' ? visible.length === 0 : boardCount === 0) && (
               <div className="empty">{p.tasks.length === 0 ? `${p.currentMonth ? formatMonth(p.currentMonth) : '이 달'} 수행과제 없음` : '조건에 맞는 수행과제 없음'}</div>
             )}
             {view === 'list' && visible.map(t => row(t))}
             {view === 'trigger' && (branch === ALL
-              ? sections.map(sec => (
+              ? board.map(sec => (
                   <Fragment key={`sec-${sec.branch}`}>
-                    <div className="tk-brsec">{sec.branch} <span className="num">{sec.groups.reduce((k, g) => k + g.tasks.length, 0)}</span></div>
-                    {sec.groups.map(grpEl)}
+                    <div className="tk-brsec">{sec.branch} <span className="num">{sec.rows.length}</span></div>
+                    {sec.rows.map(rowEl)}
                   </Fragment>
                 ))
-              : groups.map(grpEl))}
+              : board.flatMap(sec => sec.rows).map(rowEl))}
           </div>
         </section>
 
         <section className="v2-pane main" aria-label="고른 수행과제" ref={detailRef}>
-          {view === 'cand' ? (candCur ? <CandidateDetail key={candKey(candCur.c)} c={candCur.c} bc={candCur.bc} texts={p.candidates.texts} /> : <div className="empty">후보 없음</div>)
+          {view === 'trigger' && candCur ? <CandidateDetail key={candSel!} c={candCur.c} bc={candCur.bc} texts={p.candidates.texts} />
           : cur
             ? <TaskDetail key={cur.id} task={cur} logs={logs[cur.id]} logsState={logsState} draft={drafts[cur.id] ?? EMPTY_DRAFT}
                 onDraft={patch => patchDraft(cur.id, patch)} author={author} onAuthor={setAuthor}
@@ -395,10 +410,7 @@ export default function TasksConsole(p: Props) {
         </section>
 
         <aside className="v2-pane side" aria-label="상태와 정보">
-          {view === 'cand' ? (candCur
-            ? <CandidateSide key={candKey(candCur.c)} c={candCur.c} bc={candCur.bc} embed={p.embed}
-                onProceed={() => proceed(candCur)} onOpenTask={openTask} onChanged={() => router.refresh()} />
-            : null)
+          {view === 'trigger' && candCur ? null
           : cur
             ? <TaskSide key={cur.id} task={cur} embed={p.embed} updating={updatingId === cur.id}
                 onStatus={s => changeStatus(cur.id, s)} onEdit={() => setForm({ mode: 'edit', task: cur })} onDelete={() => deleteTask(cur.id)}

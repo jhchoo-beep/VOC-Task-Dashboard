@@ -168,7 +168,14 @@
 .v2 .tk-brsec .num { margin-left: 4px; font-weight: 700; color: var(--dim); }
 
 /* 수행과제 후보(불편 지수 상위 3) */
-.v2 .tk-cand-out .li-t { color: var(--dim); text-decoration: line-through; }
 .v2 .tk-cand-calc { margin: -4px 0 14px; font-size: 14px; font-weight: 700; color: var(--mute); }
-.v2 .tk-cand-who { font-size: 12px; font-weight: 600; color: var(--dim); }
-.v2 .tk-cand-acts { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+/* 트리거별 줄: 불편 지수 점수(오른쪽 위)와 진행 여부 드롭다운(오른쪽 아래, 완료 칸 자리) */
+.v2 .tk-score { flex: none; margin-left: auto; font-size: 15px; font-weight: 800; color: var(--know); cursor: help; }
+.v2 .tk-chev-none { visibility: hidden; }
+.v2 .tk-dec { position: absolute; right: 18px; bottom: 9px; z-index: 1; height: 26px; padding: 0 8px; border: 0; border-radius: 6px; font-size: 12px; font-weight: 800; cursor: pointer; }
+.v2 span.tk-dec { display: inline-flex; align-items: center; cursor: default; }
+.v2 .tk-dec.s-대기 { background: var(--warn); color: #fff; }
+.v2 .tk-dec.s-진행 { background: var(--know); color: #fff; }
+.v2 .tk-dec.s-제외 { background: var(--na-s); color: var(--mute); box-shadow: inset 0 0 0 1px var(--bar); }
+.v2 .tk-dec:disabled { opacity: .6; cursor: wait; }
+.v2 .tk-dec option { background: var(--panel); color: var(--ink); }

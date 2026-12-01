@@ -45,7 +45,8 @@ export interface BranchCandidates {
   month: string                // 후보를 본 달(과제를 이 달로 등록)
   months: string[]             // 순위를 계산한 달들
   cell: Cell
-  items: Candidate[]
+  items: Candidate[]           // 후보 = 상위 3건
+  decided: Candidate[]         // 상위 3 밖인데 이미 고른 것(트리거별 줄에 점수·진행 여부를 붙이는 데만 쓴다)
 }
 
 export const periodKey = (branch: string, month: string) => (QUARTERLY.has(branch) ? quarterOf(month) : month)
@@ -101,7 +102,9 @@ export function buildBranchCandidates(branch: string, month: string, revs: Rev[]
 
   // 후보는 상위 3건만. 상위 3 밖에서 이미 진행 중인 과제는 트리거별 보기에서 본다(재헌 12/1)
   const items = ranks.slice(0, TOP_N).map((r, i) => make(r.phenomenon, i + 1))
-  return { branch, period, periodLabel: periodLabel(scope, month), month, months: pm, cell, items }
+  const top = new Set(items.map(c => c.phenomenon))
+  const decided = mine.filter(d => !top.has(d.phenomenon)).map(d => make(d.phenomenon, null))
+  return { branch, period, periodLabel: periodLabel(scope, month), month, months: pm, cell, items, decided }
 }
 
 const f1 = (x: number) => x.toFixed(1)

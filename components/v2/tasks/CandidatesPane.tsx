@@ -1,53 +1,15 @@
 'use client'
-// STAY VOC 2.0 수행과제 「후보」 보기 — 지점별 불편 지수 상위 3건과 근거, FO 진행·제외.
-// 계산은 lib/v2/candidates.ts, 저장은 /api/task-candidates(제외·되돌리기)와 POST /api/tasks(진행).
+// STAY VOC 2.0 수행과제 트리거별 줄의 불편 지수 점수·진행 여부 드롭다운과, 과제 없는 후보의 근거 화면.
+// 계산은 lib/v2/candidates.ts·triggerBoard.ts, 저장은 /api/task-candidates(제외·대기)와 POST /api/tasks(진행).
 // 🔴 화면에는 숫자·이름·계산식 숫자만. 설명 문구를 넣지 않는다(재헌 11/30).
-import { Fragment, useState } from 'react'
+import { useState } from 'react'
+import Tip from '../Tip'
 import type { ReviewText } from '@/lib/v2/data'
 import { snapshotOf, type BranchCandidates, type Candidate } from '@/lib/v2/candidates'
 import { f1, f2, mLabel, md } from '../parts'
 
 export const candKey = (c: Pick<Candidate, 'branch' | 'phenomenon'>) => `${c.branch}|${c.phenomenon}`
 
-function StatePill({ c }: { c: Candidate }) {
-  if (c.state === '진행') return <span className="tk-st doing">진행</span>
-  if (c.state === '제외') return <span className="tk-st hold">제외</span>
-  return <span className="tk-st todo">대기</span>
-}
-
-/** 왼쪽 목록. 전체 지점이면 지점 소제목(지수·리뷰·불편) 아래 3건씩 */
-export function CandidateList({ data, showHeads, sel, onPick }: {
-  data: BranchCandidates[]; showHeads: boolean; sel: string | null; onPick: (key: string) => void
-}) {
-  const shown = data.filter(bc => showHeads || bc.items.length)
-  if (!shown.some(bc => bc.items.length)) return <div className="empty">후보 없음</div>
-  return (
-    <>
-      {shown.map(bc => (
-        <Fragment key={bc.branch}>
-          {showHeads && <div className="tk-brsec">{bc.branch} <span className="num">{bc.items.length}</span></div>}
-          {bc.items.map(c => {
-            const k = candKey(c)
-            return (
-              <button key={k} type="button" className={`li tk-row${sel === k ? ' on' : ''}${c.state === '제외' ? ' tk-cand-out' : ''}`}
-                aria-current={sel === k ? 'true' : undefined} onClick={() => onPick(k)}>
-                <span className="li-meta">
-                  <span className="num">{c.rank}</span>
-                  <span className="tk-ell">{c.state === '제외' && c.decision?.reason ? c.decision.reason : ''}</span>
-                  <span className="r"><StatePill c={c} /></span>
-                </span>
-                <span style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
-                  <span className="li-t sm" style={{ flex: 1, minWidth: 0 }}>{c.phenomenon}</span>
-                  <span className="tone-know num">+{f1(c.r?.contrib ?? 0)}</span>
-                </span>
-              </button>
-            )
-          })}
-        </Fragment>
-      ))}
-    </>
-  )
-}
 
 /** 가운데 근거 */
 export function CandidateDetail({ c, bc, texts }: { c: Candidate; bc: BranchCandidates; texts: Record<string, ReviewText> }) {
@@ -57,7 +19,7 @@ export function CandidateDetail({ c, bc, texts }: { c: Candidate; bc: BranchCand
     <>
       <div className="detail-meta">
         <span>{c.branch} · {bc.periodLabel}</span>
-        <span className="r"><span className="num">{c.rank}</span>위</span>
+        {c.rank ? <span className="r"><span className="num">{c.rank}</span>위</span> : null}
       </div>
       <h2 className="h2">{c.phenomenon}</h2>
       <div className="tk-cand-calc num">
@@ -108,13 +70,20 @@ function Evidence({ e, text }: { e: Candidate['evidence'][number]; text?: Review
   )
 }
 
-/** 오른쪽 결정 칸. 임베드는 읽기만 */
-export function CandidateSide({ c, bc, embed, onProceed, onOpenTask, onChanged }: {
-  c: Candidate; bc: BranchCandidates; embed: boolean
-  onProceed: () => void; onOpenTask: (id: string) => void; onChanged: () => void
+/** 줄 오른쪽 위: 불편 지수를 얼마나 올리는지. 마우스를 올리면 근거 */
+export function ScoreTip({ c, bc }: { c: Candidate; bc: BranchCandidates }) {
+  const r = c.r
+  const text = r ? `불편 ${r.count}건 ÷ 리뷰 ${bc.cell.n}건 × 100${c.rank ? ` · ${c.rank}위` : ''}` : '이번 기간 0건'
+  return <Tip text={text} className="tk-score"><span className="num">+{f1(r?.contrib ?? 0)}</span></Tip>
+}
+
+/** 진행 여부 드롭다운. 진행은 등록 창을 열고(저장해야 진행), 제외·대기는 바로 저장. 진행 중이면 과제를 지워야 풀린다 */
+export function DecisionSelect({ c, bc, embed, onProceed, onChanged }: {
+  c: Candidate; bc: BranchCandidates; embed: boolean; onProceed: () => void; onChanged: () => void
 }) {
-  const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
+  const cls = `tk-dec s-${c.state}`
+  if (embed) return <span className={cls}>{c.state}</span>
   const key = { branch: c.branch, period: c.period, phenomenon: c.phenomenon }
   const call = async (method: 'POST' | 'DELETE', body: Record<string, unknown>) => {
     setBusy(true)
@@ -122,34 +91,22 @@ export function CandidateSide({ c, bc, embed, onProceed, onOpenTask, onChanged }
       const res = await fetch('/api/task-candidates', { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       const j = await res.json().catch(() => ({}))
       if (!res.ok) { alert(j.error ?? '저장하지 못했습니다. 다시 시도해 주세요.'); return }
-      setReason('')
       onChanged()
     } finally { setBusy(false) }
   }
-  const d = c.decision
+  const change = (v: string) => {
+    if (v === c.state) return
+    if (v === '진행') onProceed()
+    else if (v === '제외') void call('POST', { ...key, decision: '제외', reason: '', snapshot: snapshotOf(c, bc) })
+    else void call('DELETE', key)
+  }
+  const locked = c.state === '진행'
   return (
-    <>
-      <div className="sec-k">상태</div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-        <StatePill c={c} />
-        {d && c.state !== '대기' && <span className="tk-cand-who">{d.decided_by ?? ''} · <span className="num">{md(d.decided_at.slice(0, 10))}</span></span>}
-      </div>
-      {c.state === '제외' && d?.reason && <div className="tk-note inline">{d.reason}</div>}
-
-      {c.state === '진행' && d?.task_id && (
-        <button type="button" className="act" style={{ marginTop: 12 }} onClick={() => onOpenTask(d.task_id!)}>과제 보기</button>
-      )}
-      {!embed && c.state === '대기' && (
-        <div className="tk-cand-acts">
-          <button type="button" className="act pri" disabled={busy} onClick={onProceed}>진행</button>
-          <input className="tk-in" aria-label="제외 사유" value={reason} maxLength={200} placeholder="제외 사유" onChange={e => setReason(e.target.value)} />
-          <button type="button" className="act" disabled={busy}
-            onClick={() => call('POST', { ...key, decision: '제외', reason, snapshot: snapshotOf(c, bc) })}>제외</button>
-        </div>
-      )}
-      {!embed && c.state === '제외' && (
-        <button type="button" className="act" style={{ marginTop: 12 }} disabled={busy} onClick={() => call('DELETE', key)}>대기로 되돌리기</button>
-      )}
-    </>
+    <select className={cls} aria-label={`${c.phenomenon} 진행 여부`} value={c.state} disabled={busy}
+      onClick={e => e.stopPropagation()} onChange={e => change(e.target.value)}>
+      <option value="대기" disabled={locked}>대기</option>
+      <option value="진행">진행</option>
+      <option value="제외" disabled={locked}>제외</option>
+    </select>
   )
 }
